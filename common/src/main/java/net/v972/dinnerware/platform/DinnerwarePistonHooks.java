@@ -14,7 +14,7 @@ public final class DinnerwarePistonHooks {
 
     public static void beforePistonMove(Level level, BlockPos pistonPos, Direction direction) {
 
-        if (level.isClientSide) return;
+        if (level.isClientSide()) return;
 
         for (int distance = 1; distance <= 12; distance++) {
             BlockPos softBreakerPos = pistonPos.relative(direction, distance);

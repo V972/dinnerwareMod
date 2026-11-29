@@ -6,6 +6,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.world.level.block.Blocks;
 import net.v972.dinnerware.datagen.DinnerwareDatagenPaths;
 import net.v972.dinnerware.util.ModTags;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -26,13 +27,13 @@ public final class FabricBlockTagProvider extends FabricTagProvider.BlockTagProv
     }
 
     @Override
-    public String getName() {
+    public @NotNull String getName() {
         return "Common Block Tags: dinnerware";
     }
 
     @Override
-    protected void addTags(HolderLookup.Provider provider) {
-        getOrCreateTagBuilder(ModTags.Blocks.PLATE_SOFT_BREAKERS)
+    protected void addTags(@NotNull HolderLookup.Provider provider) {
+        valueLookupBuilder(ModTags.Blocks.PLATE_SOFT_BREAKERS)
             .add(Blocks.END_ROD)
             .add(Blocks.SPONGE)
             .add(Blocks.WET_SPONGE);

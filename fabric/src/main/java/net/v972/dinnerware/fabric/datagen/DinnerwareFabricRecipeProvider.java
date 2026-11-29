@@ -4,16 +4,16 @@ import com.mojang.datafixers.util.Pair;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
-import net.minecraft.advancements.critereon.InventoryChangeTrigger;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
+import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
-import net.minecraft.data.recipes.ShapelessRecipeBuilder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.v972.dinnerware.DinnerwareConstants;
@@ -22,10 +22,9 @@ import net.v972.dinnerware.fabric.registry.FabricModBlocks;
 import net.v972.dinnerware.fabric.registry.FabricModItems;
 import net.v972.dinnerware.registry.PlateDefinition;
 import net.v972.dinnerware.util.DinnerwareHelper;
+import org.jetbrains.annotations.NotNull;
 
-import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Stream;
 
 public final class DinnerwareFabricRecipeProvider extends FabricRecipeProvider {
 
@@ -34,95 +33,132 @@ public final class DinnerwareFabricRecipeProvider extends FabricRecipeProvider {
     }
 
     @Override
-    public void buildRecipes(RecipeOutput exporter) {
-        generatePlateRecipes(exporter);
-        generateTerracottaDyeingRecipes(exporter);
-        generateTrayRecipes(exporter);
+    public @NotNull String getName() {
+        return "Dinnerware Fabric Recipes";
     }
 
-    private static void generatePlateRecipes(RecipeOutput writer) {
-        for (Block block : FabricModBlocks.getKnownPlateBlocksIterable()) {
-            PlateBlock plateBlock = (PlateBlock) block;
+    @Override
+    protected @NotNull RecipeProvider createRecipeProvider(HolderLookup.@NotNull Provider registries,
+                                                           @NotNull RecipeOutput exporter) {
+        return new DinnerwareRecipes(registries, exporter);
+    }
 
-            Item[] craftingItems = Arrays.stream(plateBlock.CRAFTING_MATERIAL.getItems())
-                .map(ItemStack::getItem)
-                .toArray(Item[]::new);
-            // fallback because tags are being pissy
-            if (craftingItems.length == 0 || Arrays.stream(craftingItems).allMatch(i -> i == Items.BARRIER)
-            ) craftingItems = new Item[] { plateBlock.asItem() };
+    private static final class DinnerwareRecipes extends RecipeProvider {
+        private DinnerwareRecipes(HolderLookup.Provider registries, RecipeOutput output) {
+            super(registries, output);
+        }
 
-            var recipe = ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS,
-                    plateBlock, plateBlock.CRAFTING_AMOUNT);
+        @Override
+        public void buildRecipes() {
+            generatePlateRecipes(output);
+            generateTerracottaDyeingRecipes(output);
+            generateTrayRecipes(output);
+        }
 
-            // special case for iron to NOT override vanilla bucket
-            if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.IRON)) {
-                recipe.pattern("MMM");
-            } else {
-                recipe.pattern("M M")
-                      .pattern(" M ");
+
+        private void generatePlateRecipes(RecipeOutput writer) {
+            for (Block block : FabricModBlocks.getKnownPlateBlocksIterable()) {
+                PlateBlock plateBlock = (PlateBlock) block;
+
+                var recipe = shaped(RecipeCategory.BUILDING_BLOCKS, plateBlock, plateBlock.CRAFTING_AMOUNT);
+
+                // special case for iron to NOT override vanilla bucket
+                if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.IRON)) {
+                    recipe.pattern("MMM");
+                } else {
+                    recipe.pattern("M M")
+                          .pattern(" M ");
+                }
+                if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.QUARTZ)) {
+                    recipe.define('M', ConventionalItemTags.QUARTZ_GEMS);
+                } else if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.IRON)) {
+                    recipe.define('M', ConventionalItemTags.IRON_INGOTS);
+                } else if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.GOLD)) {
+                    recipe.define('M', ConventionalItemTags.GOLD_INGOTS);
+                } else if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.DIAMOND)) {
+                    recipe.define('M', ConventionalItemTags.DIAMOND_GEMS);
+                } else {
+                    recipe.define('M', plateBlock.CRAFTING_MATERIAL.get());
+                }
+
+                recipe.unlockedBy("has_plate", has(plateBlock.asItem())); // Unlock by the plate itself,
+                addMaterialUnlock(recipe, plateBlock);                          // OR by its crafting material.
+
+                recipe.save(writer);
             }
+        }
 
-            recipe
-                .define('M', plateBlock.CRAFTING_MATERIAL)
-                .unlockedBy(
-                    "has_" + DinnerwareHelper.getBlockId(plateBlock) + "_ingredients_or_self",
-                    InventoryChangeTrigger.TriggerInstance.hasItems(craftingItems)
-                )
+        private void generateTerracottaDyeingRecipes(RecipeOutput writer) {
+            Block baseTerracottaPlate = FabricModBlocks.plateBlock(PlateDefinition.TERRACOTTA);
+
+            for (Pair<Block, TagKey<Item>> pair : FabricModBlocks.getTerracottaPlateBlocksDyeingMap()) {
+                PlateBlock plateBlock = (PlateBlock)pair.getFirst();
+                TagKey<Item> dyeTag = pair.getSecond();
+
+                String blockId = DinnerwareHelper.getBlockId(plateBlock);
+
+                var dyeRes = shaped(RecipeCategory.BUILDING_BLOCKS, plateBlock, 8);
+                dyeRes
+                    .pattern("BBB")
+                    .pattern("BDB")
+                    .pattern("BBB")
+                    .define('D', dyeTag)
+                    .define('B', baseTerracottaPlate)
+                    .unlockedBy("has_dye", has(dyeTag))
+                    .unlockedBy("has_base_plate", has(baseTerracottaPlate))
+                    .unlockedBy("has_plate", has(plateBlock))
+                    .save(writer, ResourceKey.create(Registries.RECIPE,
+                        DinnerwareConstants.id(blockId + "_from_dyeing")
+                    ));
+
+                var dyeResSingle = shapeless(RecipeCategory.BUILDING_BLOCKS, plateBlock, 1);
+                dyeResSingle
+                    .requires(baseTerracottaPlate)
+                    .requires(dyeTag)
+                    .unlockedBy("has_dye", has(dyeTag))
+                    .unlockedBy("has_base_plate", has(baseTerracottaPlate))
+                    .unlockedBy("has_plate", has(plateBlock))
+                    .save(writer, ResourceKey.create(Registries.RECIPE,
+                        DinnerwareConstants.id(blockId + "_from_dyeing_single")
+                    ));
+            }
+        }
+
+        private void generateTrayRecipes(RecipeOutput writer) {
+            var ironRes = shaped(RecipeCategory.TOOLS, FabricModItems.ironTray());
+            ironRes
+                .pattern("IPI")
+                .define('P', Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE)
+                .define('I', ConventionalItemTags.IRON_INGOTS)
+                .unlockedBy("has_iron_ingot", has(ConventionalItemTags.IRON_INGOTS))
+                .unlockedBy("has_iron_plate", has(Items.HEAVY_WEIGHTED_PRESSURE_PLATE))
+                .unlockedBy("has_tray", has(FabricModItems.ironTray().asItem()))
+                .save(writer);
+
+            var goldRes = shaped(RecipeCategory.TOOLS, FabricModItems.goldTray());
+            goldRes
+                .pattern("IPI")
+                .define('P', Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE)
+                .define('I', ConventionalItemTags.GOLD_INGOTS)
+                .unlockedBy("has_gold_ingot", has(ConventionalItemTags.GOLD_INGOTS))
+                .unlockedBy("has_gold_plate", has(Items.LIGHT_WEIGHTED_PRESSURE_PLATE))
+                .unlockedBy("has_tray", has(FabricModItems.goldTray().asItem()))
                 .save(writer);
         }
-    }
 
-    private static void generateTerracottaDyeingRecipes(RecipeOutput writer) {
-        Block baseTerracottaPlate = FabricModBlocks.plateBlock(PlateDefinition.TERRACOTTA);
 
-        for (Pair<Block, Ingredient> pair : FabricModBlocks.getTerracottaPlateBlocksDyeingMap()) {
-            PlateBlock plateBlock = (PlateBlock) pair.getFirst();
-            Ingredient dyeItems = pair.getSecond();
-
-            Item[] unlockItems =
-                Stream.concat(
-                    Arrays.stream(plateBlock.CRAFTING_MATERIAL.getItems()).map(ItemStack::getItem),
-                    Arrays.stream(dyeItems.getItems()).map(ItemStack::getItem)
-                ).toArray(Item[]::new);
-
-            String blockId = DinnerwareHelper.getBlockId(plateBlock);
-
-            ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, plateBlock, 8)
-                .pattern("BBB")
-                .pattern("BDB")
-                .pattern("BBB")
-                .define('D', dyeItems)
-                .define('B', baseTerracottaPlate)
-                .unlockedBy(
-                    "has_" + blockId + "_ingredients_dyeing",
-                    InventoryChangeTrigger.TriggerInstance.hasItems(unlockItems)
-                )
-                .save(writer, DinnerwareConstants.id(blockId + "_from_dyeing"));
-
-            ShapelessRecipeBuilder.shapeless(RecipeCategory.BUILDING_BLOCKS, plateBlock, 1)
-                .requires(baseTerracottaPlate)
-                .requires(dyeItems)
-                .unlockedBy(
-                    "has_" + blockId + "_ingredients_dyeing",
-                    InventoryChangeTrigger.TriggerInstance.hasItems(unlockItems)
-                )
-                .save(writer, DinnerwareConstants.id(blockId + "_from_dyeing_single"));
+        private void addMaterialUnlock(ShapedRecipeBuilder recipe, PlateBlock plateBlock) {
+            if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.QUARTZ)) {
+                recipe.unlockedBy("has_material", has(ConventionalItemTags.QUARTZ_GEMS));
+            } else if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.IRON)) {
+                recipe.unlockedBy("has_material", has(ConventionalItemTags.IRON_INGOTS));
+            } else if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.GOLD)) {
+                recipe.unlockedBy("has_material", has(ConventionalItemTags.GOLD_INGOTS));
+            } else if (plateBlock == FabricModBlocks.plateBlock(PlateDefinition.DIAMOND)) {
+                recipe.unlockedBy("has_material", has(ConventionalItemTags.DIAMOND_GEMS));
+            } else {
+                recipe.unlockedBy("has_material", has(plateBlock.MATERIAL.asItem()));
+            }
         }
-    }
-
-    private static void generateTrayRecipes(RecipeOutput writer) {
-        ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, FabricModItems.ironTray())
-            .pattern("IPI")
-            .define('P', Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE)
-            .define('I', ConventionalItemTags.IRON_INGOTS)
-            .unlockedBy("has_iron_ingot", has(ConventionalItemTags.IRON_INGOTS))
-            .save(writer);
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, FabricModItems.goldTray())
-            .pattern("IPI")
-            .define('P', Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE)
-            .define('I', ConventionalItemTags.GOLD_INGOTS)
-            .unlockedBy("has_gold_ingot", has(ConventionalItemTags.GOLD_INGOTS))
-            .save(writer);
     }
 }

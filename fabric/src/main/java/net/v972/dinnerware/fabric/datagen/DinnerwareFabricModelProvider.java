@@ -1,12 +1,13 @@
 package net.v972.dinnerware.fabric.datagen;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -18,6 +19,8 @@ import net.v972.dinnerware.fabric.registry.FabricModBlocks;
 import net.v972.dinnerware.fabric.registry.FabricModItems;
 import net.v972.dinnerware.item.custom.PlateBlockBlockItem;
 import net.v972.dinnerware.item.custom.TrayItem;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,6 +32,7 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
     private final PackOutput.PathProvider blockStates;
     private final PackOutput.PathProvider blockModels;
     private final PackOutput.PathProvider itemModels;
+    private final PackOutput.PathProvider clientItems;
 
     public DinnerwareFabricModelProvider(FabricDataOutput output) {
         FabricDataOutput commonOutput = new FabricDataOutput(
@@ -51,24 +55,29 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
             PackOutput.Target.RESOURCE_PACK,
             "models/item"
         );
+
+        this.clientItems = commonOutput.createPathProvider(
+            PackOutput.Target.RESOURCE_PACK,
+            "items"
+        );
     }
 
     @Override
-    public String getName() {
+    public @NotNull String getName() {
         return "Common Dinnerware Models and Blockstates";
     }
 
     @Override
-    public CompletableFuture<?> run(CachedOutput output) {
+    public @NotNull CompletableFuture<?> run(@NotNull CachedOutput output) {
         List<CompletableFuture<?>> writes = new ArrayList<>();
 
         // plate block models
         for (Block block : FabricModBlocks.getKnownPlateBlocksIterable()) {
             PlateBlock plateBlock = (PlateBlock) block;
 
-            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(plateBlock);
+            Identifier blockId = BuiltInRegistries.BLOCK.getKey(plateBlock);
 
-            ResourceLocation materialTexture = getTextureForMaterial(plateBlock.MATERIAL);
+            Identifier materialTexture = getTextureForMaterial(plateBlock.MATERIAL);
             writes.add(save(
                 output,
                 createPlateBlockModel(plateBlock, materialTexture),
@@ -84,38 +93,53 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
 
         // plate item models
         for (PlateBlockBlockItem item : FabricModItems.getKnownPlateItemsArray()) {
-            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+            Identifier itemId = BuiltInRegistries.ITEM.getKey(item);
             PlateBlock plateBlock = (PlateBlock)item.getBlock();
             writes.add(save(
                 output,
                 createPlateItemModel(getTextureForMaterial(plateBlock.MATERIAL)),
                 itemModels.json(itemId)
             ));
+            writes.add(save(
+                output,
+                createClientItemModel(itemId, "plate_contents"),
+                clientItems.json(itemId)
+            ));
         }
 
         // tray models
         for (Item item : FabricModItems.getTrayItemsArray()) {
             TrayItem tray = (TrayItem) item;
-            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(tray);
+            Identifier itemId = BuiltInRegistries.ITEM.getKey(tray);
             writes.add(save(
                 output,
                 createTrayItemModel(getTextureForMaterial(tray.MATERIAL)),
                 itemModels.json(itemId)
             ));
+            writes.add(save(
+                output,
+                createClientItemModel(itemId, "tray_contents"),
+                clientItems.json(itemId)
+            ));
         }
 
         // icon item
-        ResourceLocation iconId = BuiltInRegistries.ITEM.getKey(FabricModItems.icon());
+        Identifier iconId = BuiltInRegistries.ITEM.getKey(FabricModItems.icon());
         writes.add(save(
             output,
             createSimpleItemModel(iconId),
             itemModels.json(iconId)
         ));
+        writes.add(save(
+            output,
+            createClientItemModel(iconId, null),
+            clientItems.json(iconId)
+        ));
 
         return CompletableFuture.allOf(writes.toArray(CompletableFuture[]::new));
     }
 
-    private static JsonObject createPlateBlockModel(PlateBlock plateBlock, ResourceLocation texture) {
+    private static JsonObject createPlateBlockModel(PlateBlock plateBlock, Identifier texture) {
         JsonObject json = new JsonObject();
 
         json.addProperty(
@@ -137,7 +161,7 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
         return json;
     }
 
-    private static JsonObject createPlateBlockState(ResourceLocation blockId) {
+    private static JsonObject createPlateBlockState(Identifier blockId) {
         JsonObject json = new JsonObject();
         JsonObject variants = new JsonObject();
 
@@ -153,13 +177,13 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
 
     private static void addVariant(
         JsonObject variants, String key,
-        ResourceLocation blockId, int rotationY) {
+        Identifier blockId, int rotationY) {
 
         JsonObject variant = new JsonObject();
 
         variant.addProperty(
             "model",
-            ResourceLocation.fromNamespaceAndPath(blockId.getNamespace(), "block/" + blockId.getPath()).toString()
+            Identifier.fromNamespaceAndPath(blockId.getNamespace(), "block/" + blockId.getPath()).toString()
         );
 
         if (rotationY != 0) variant.addProperty("y", rotationY);
@@ -167,7 +191,7 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
         variants.add(key, variant);
     }
 
-    private static JsonObject createPlateItemModel(ResourceLocation texture) {
+    private static JsonObject createPlateItemModel(Identifier texture) {
         JsonObject json = new JsonObject();
 
         json.addProperty(
@@ -176,6 +200,7 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
         );
 
         JsonObject textures = new JsonObject();
+        textures.addProperty("0", texture.toString());
         textures.addProperty("particle", texture.toString());
 
         json.add("textures", textures);
@@ -183,7 +208,7 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
         return json;
     }
 
-    private static JsonObject createTrayItemModel(ResourceLocation texture) {
+    private static JsonObject createTrayItemModel(Identifier texture) {
         JsonObject json = new JsonObject();
 
         json.addProperty(
@@ -200,7 +225,7 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
         return json;
     }
 
-    private static JsonObject createSimpleItemModel(ResourceLocation itemId) {
+    private static JsonObject createSimpleItemModel(Identifier itemId) {
         JsonObject json = new JsonObject();
 
         json.addProperty("parent", "minecraft:item/generated");
@@ -216,8 +241,51 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
         return json;
     }
 
-    private static ResourceLocation getTextureForMaterial(Block material) {
-        ResourceLocation materialId = BuiltInRegistries.BLOCK.getKey(material);
+    private static JsonObject createClientItemModel(Identifier itemId, @Nullable String specialRendererType) {
+        String modelId = Identifier.fromNamespaceAndPath(
+            itemId.getNamespace(), "item/" + itemId.getPath()
+        ).toString();
+
+        JsonObject baseModel = new JsonObject();
+
+        baseModel.addProperty("type", "minecraft:model");
+        baseModel.addProperty("model", modelId);
+
+        JsonObject json = new JsonObject();
+        if ("tray_contents".equals(specialRendererType)) {
+            json.addProperty("oversized_in_gui", true);
+        }
+
+        if (specialRendererType == null) {
+            json.add("model", baseModel);
+            return json;
+        }
+
+        JsonObject renderer = new JsonObject();
+        renderer.addProperty(
+                "type",
+                DinnerwareConstants.id(specialRendererType).toString()
+        );
+
+        JsonObject specialModel = new JsonObject();
+        specialModel.addProperty("type", "minecraft:special");
+        specialModel.addProperty("base", modelId);
+        specialModel.add("model", renderer);
+
+        JsonArray models = new JsonArray();
+        models.add(baseModel);
+        models.add(specialModel);
+
+        JsonObject composite = new JsonObject();
+        composite.addProperty("type", "minecraft:composite");
+        composite.add("models", models);
+
+        json.add("model", composite);
+        return json;
+    }
+
+    private static Identifier getTextureForMaterial(Block material) {
+        Identifier materialId = BuiltInRegistries.BLOCK.getKey(material);
 
         if (materialId == BuiltInRegistries.BLOCK.getDefaultKey())
             throw new IllegalStateException("Material block is not registered: " + material);
@@ -226,7 +294,7 @@ public final class DinnerwareFabricModelProvider implements DataProvider {
             material == Blocks.QUARTZ_BLOCK ||
             material instanceof RotatedPillarBlock;
 
-        return ResourceLocation.fromNamespaceAndPath(
+        return Identifier.fromNamespaceAndPath(
             materialId.getNamespace(),
             "block/" + materialId.getPath() + (useTopTexture ? "_top" : "")
         );

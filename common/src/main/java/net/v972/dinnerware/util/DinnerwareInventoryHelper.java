@@ -4,20 +4,16 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.v972.dinnerware.block.entity.PlateBlockBlockEntity;
-import net.v972.dinnerware.item.DinnerwareItems;
+import net.v972.dinnerware.compat.InventorySerializationCompat;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 public final class DinnerwareInventoryHelper {
@@ -37,25 +33,27 @@ public final class DinnerwareInventoryHelper {
             .count();
     }
 
-    public static NonNullList<ItemStack> plateContentFromItem(ItemStack pStack, HolderLookup.Provider registries) {
-        NonNullList<ItemStack> result = NonNullList.withSize(3, ItemStack.EMPTY);
+    public static NonNullList<ItemStack> plateContentFromItem(ItemStack stack, HolderLookup.Provider registries) {
+        NonNullList<ItemStack> result = NonNullList.withSize(PlateBlockBlockEntity.SLOT_COUNT, ItemStack.EMPTY);
 
-        CustomData blockEntityData = pStack.get(DataComponents.BLOCK_ENTITY_DATA);
+        TypedEntityData<BlockEntityType<?>> blockEntityData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         if (blockEntityData == null) {
             return result;
         }
 
-        CompoundTag tag = blockEntityData.copyTag();
-        if (!tag.contains(PlateBlockBlockEntity.ITEMS_TAG, Tag.TAG_COMPOUND)) {
+        CompoundTag tag = blockEntityData.copyTagWithoutId();
+        Optional<CompoundTag> inventoryTag = tag.getCompound(PlateBlockBlockEntity.ITEMS_TAG);
+        if (inventoryTag.isEmpty()) {
             return result;
         }
 
-        CompoundTag inventoryTag = tag.getCompound(PlateBlockBlockEntity.ITEMS_TAG);
-        if (inventoryTag.contains("Size", Tag.TAG_INT)) {
-            result = NonNullList.withSize(inventoryTag.getInt("Size"), ItemStack.EMPTY);
+        CompoundTag inventory = inventoryTag.get();
+        int size = inventory.getInt("Size").orElse(PlateBlockBlockEntity.SLOT_COUNT);
+        if (size > 0) {
+            result = NonNullList.withSize(size, ItemStack.EMPTY);
         }
 
-        ContainerHelper.loadAllItems(inventoryTag, result, registries);
+        InventorySerializationCompat.loadItems(inventory, result, registries);
 
         return result;
     }

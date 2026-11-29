@@ -1,6 +1,7 @@
 package net.v972.dinnerware.forge.registry;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -8,6 +9,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.v972.dinnerware.DinnerwareCommon;
+import net.v972.dinnerware.DinnerwareConstants;
 import net.v972.dinnerware.forge.item.ForgePlateBlockBlockItem;
 import net.v972.dinnerware.item.custom.PlateBlockBlockItem;
 import net.v972.dinnerware.item.custom.TrayItem;
@@ -25,13 +27,13 @@ public class ForgeModItems {
     // ========================================
 
     public  static final DeferredHolder<Item, Item> ICON = ITEM.register(DinnerwareRegistryNames.Items.DINNERWARE_ICON,
-        () -> new Item(new Item.Properties().fireResistant()));
+        () -> new Item(withItemId(DinnerwareRegistryNames.Items.DINNERWARE_ICON, new Item.Properties().fireResistant())));
 
 
     public static final DeferredHolder<Item, TrayItem> TRAY_IRON = ITEM.register(DinnerwareRegistryNames.Items.IRON_TRAY,
-        () -> new TrayItem(Blocks.IRON_BLOCK, new Item.Properties().stacksTo(1)));
+        () -> new TrayItem(Blocks.IRON_BLOCK, withItemId(DinnerwareRegistryNames.Items.IRON_TRAY, new Item.Properties().stacksTo(1))));
     public static final DeferredHolder<Item, TrayItem> TRAY_GOLD = ITEM.register(DinnerwareRegistryNames.Items.GOLD_TRAY,
-        () -> new TrayItem(Blocks.GOLD_BLOCK, new Item.Properties().stacksTo(1)));
+        () -> new TrayItem(Blocks.GOLD_BLOCK, withItemId(DinnerwareRegistryNames.Items.GOLD_TRAY, new Item.Properties().stacksTo(1))));
 
 
     public static final DeferredHolder<Item, PlateBlockBlockItem> PLATE_ITEM_BEDROCK =
@@ -78,6 +80,8 @@ public class ForgeModItems {
         registerPlateItem(PlateDefinition.MANGROVE, ForgeModBlocks.PLATE_BLOCK_MANGROVE, 150);
     public static final DeferredHolder<Item, PlateBlockBlockItem> PLATE_ITEM_BAMBOO =
         registerPlateItem(PlateDefinition.BAMBOO, ForgeModBlocks.PLATE_BLOCK_BAMBOO, 150);
+    public static final DeferredHolder<Item, PlateBlockBlockItem> PLATE_ITEM_PALE_OAK =
+        registerPlateItem(PlateDefinition.PALE_OAK, ForgeModBlocks.PLATE_BLOCK_PALE_OAK, 150);
 
     public static final DeferredHolder<Item, PlateBlockBlockItem> PLATE_ITEM_CRIMSON =
         registerPlateItem(PlateDefinition.CRIMSON, ForgeModBlocks.PLATE_BLOCK_CRIMSON);
@@ -207,6 +211,7 @@ public class ForgeModItems {
             PLATE_ITEM_CHERRY.get(),
             PLATE_ITEM_MANGROVE.get(),
             PLATE_ITEM_BAMBOO.get(),
+            PLATE_ITEM_PALE_OAK.get(),
 
             PLATE_ITEM_CRIMSON.get(),
             PLATE_ITEM_WARPED.get(),
@@ -252,20 +257,30 @@ public class ForgeModItems {
     // ========================================
 
     private static DeferredHolder<Item, PlateBlockBlockItem> registerPlateItem(
-        PlateDefinition definition,
-        DeferredHolder<Block, Block> block
-    ) {
+        PlateDefinition definition, DeferredHolder<Block, Block> block) {
         return ITEM.register(definition.item(),
-            () -> new ForgePlateBlockBlockItem(block.get(), new Item.Properties()));
+            () -> new ForgePlateBlockBlockItem(
+                block.get(),
+                withItemId(definition.item(),
+                    new Item.Properties().overrideDescription("block.dinnerware." + definition.block()))
+            )
+        );
     }
 
     private static DeferredHolder<Item, PlateBlockBlockItem> registerPlateItem(
-        PlateDefinition definition,
-        DeferredHolder<Block, Block> block,
-        int burnTime
-    ) {
+        PlateDefinition definition, DeferredHolder<Block, Block> block, int burnTime) {
         return ITEM.register(definition.item(),
-            () -> new ForgePlateBlockBlockItem(block.get(), new Item.Properties(), burnTime));
+            () -> new ForgePlateBlockBlockItem(
+                block.get(),
+                withItemId(definition.item(),
+                    new Item.Properties().overrideDescription("block.dinnerware." + definition.block())),
+                burnTime
+            )
+        );
+    }
+
+    private static Item.Properties withItemId(String name, Item.Properties properties) {
+        return properties.setId(ResourceKey.create(Registries.ITEM, DinnerwareConstants.id(name)));
     }
 
     // ========================================

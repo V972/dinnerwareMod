@@ -10,10 +10,6 @@
     "DispenserBlockAccessor"
   ],
   "client": [
-    "bewlr.GameRendererMixin",
-    "bewlr.ItemMixin",
-    "bewlr.ItemRendererMixin",
-    "bewlr.ItemStackMixin",
     "HumanoidModelMixin"
   ],
   "injectors": {

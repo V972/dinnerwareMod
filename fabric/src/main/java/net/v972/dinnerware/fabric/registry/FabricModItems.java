@@ -1,8 +1,10 @@
 package net.v972.dinnerware.fabric.registry;
 
-import net.fabricmc.fabric.api.registry.FuelRegistry;
+import net.fabricmc.fabric.api.registry.FuelRegistryEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Blocks;
 import net.v972.dinnerware.DinnerwareConstants;
@@ -34,27 +36,29 @@ public final class FabricModItems {
 
         icon = registerItem(
             DinnerwareRegistryNames.Items.DINNERWARE_ICON,
-            new Item(new Item.Properties().fireResistant())
+            new Item(itemProperties(DinnerwareRegistryNames.Items.DINNERWARE_ICON).fireResistant())
         );
 
         ironTray = registerItem(
             DinnerwareRegistryNames.Items.IRON_TRAY,
             new TrayItem(
                 Blocks.IRON_BLOCK,
-                new Item.Properties().stacksTo(1))
+                itemProperties(DinnerwareRegistryNames.Items.IRON_TRAY).stacksTo(1))
         );
 
         goldTray = registerItem(
             DinnerwareRegistryNames.Items.GOLD_TRAY,
             new TrayItem(
                 Blocks.GOLD_BLOCK,
-                new Item.Properties().stacksTo(1))
+                itemProperties(DinnerwareRegistryNames.Items.GOLD_TRAY).stacksTo(1))
         );
 
         for (PlateDefinition definition : PlateDefinition.values()) {
             PlateBlockBlockItem item = new PlateBlockBlockItem(
                 FabricModBlocks.plateBlock(definition),
-                new Item.Properties());
+                itemProperties(definition.item())
+                .overrideDescription("block.dinnerware." + definition.block())
+            );
 
             PLATE_ITEMS.put(definition, item);
             registerItem(definition.item(), item);
@@ -133,28 +137,32 @@ public final class FabricModItems {
     }
 
     private static void registerPlateFuels() {
-        registerFuel(PlateDefinition.OAK);
-        registerFuel(PlateDefinition.BIRCH);
-        registerFuel(PlateDefinition.SPRUCE);
-        registerFuel(PlateDefinition.JUNGLE);
-        registerFuel(PlateDefinition.ACACIA);
-        registerFuel(PlateDefinition.DARK_OAK);
-        registerFuel(PlateDefinition.CHERRY);
-        registerFuel(PlateDefinition.MANGROVE);
-        registerFuel(PlateDefinition.BAMBOO);
+        PlateDefinition[] fuelPlates = {
+            PlateDefinition.OAK,
+            PlateDefinition.BIRCH,
+            PlateDefinition.SPRUCE,
+            PlateDefinition.JUNGLE,
+            PlateDefinition.ACACIA,
+            PlateDefinition.DARK_OAK,
+            PlateDefinition.CHERRY,
+            PlateDefinition.MANGROVE,
+            PlateDefinition.BAMBOO,
+            PlateDefinition.PALE_OAK
+        };
+
+        FuelRegistryEvents.BUILD.register((builder, context) -> {
+            for (PlateDefinition definition : fuelPlates) {
+                PlateBlockBlockItem item = PLATE_ITEMS.get(definition);
+
+                if (item == null) {
+                    throw new IllegalStateException("Plate item has not been created: " + definition);
+                }
+
+                builder.add(item, 150); // 0.75 of an item
+            }
+        });
     }
 
-    private static void registerFuel(PlateDefinition definition) {
-        PlateBlockBlockItem item = PLATE_ITEMS.get(definition);
-
-        if (item == null) {
-            throw new IllegalStateException(
-                "Plate item has not been created: " + definition
-            );
-        }
-
-        FuelRegistry.INSTANCE.add(item, 150);
-    }
 
     private static <T extends Item> T registerItem(String path, T item) {
         return Registry.register(BuiltInRegistries.ITEM,
@@ -167,5 +175,13 @@ public final class FabricModItems {
                 "Fabric items have not been registered"
             );
         }
+    }
+
+    private static Item.Properties itemProperties(String path) {
+        ResourceKey<Item> key = ResourceKey.create(
+            Registries.ITEM, DinnerwareConstants.id(path)
+        );
+
+        return new Item.Properties().setId(key);
     }
 }

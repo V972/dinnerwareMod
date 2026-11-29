@@ -13,7 +13,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -28,7 +28,7 @@ import java.util.List;
 
 public class ForgeTrayItemHud {
 
-    private static final ResourceLocation TEXTURE = DinnerwareConstants.id("textures/gui/tray_hud.png");
+    private static final Identifier TEXTURE = DinnerwareConstants.id("textures/gui/tray_hud.png");
 
     //deadlock prevention
     private static class Holder {
@@ -56,7 +56,7 @@ public class ForgeTrayItemHud {
 
 
     public boolean isActive() {
-        return itemUsed != null;
+        return false;// itemUsed != null;
     }
 
 
@@ -123,19 +123,19 @@ public class ForgeTrayItemHud {
 //            return;
 //        }
         ///gui.setupOverlayRenderState(true, false);
-        PoseStack poseStack = graphics.pose();
-        poseStack.pushPose();
+        //PoseStack poseStack = graphics.pose();
+        //poseStack.pushPose();
 
         List<ItemStack> items = List.of(); //data.getContentView();
         int slots = items.size();
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+        //RenderSystem.enableBlend();
+        //RenderSystem.defaultBlendFunc();
 
         int centerX = screenWidth / 2;
 
-        poseStack.pushPose();
-        poseStack.translate(0, 0, -90);
+        //poseStack.pushPose();
+        //poseStack.translate(0, 0, -90);
 
         int uWidth = 170;
         int px = uWidth / 2;
@@ -147,7 +147,7 @@ public class ForgeTrayItemHud {
         //graphics.blit(TEXTURE, centerX - px, py, 0, 0, uWidth - 1, 40);
         //graphics.blit(TEXTURE, centerX + px - 1, py, 0, 0, 1, 40);
 
-        poseStack.popPose();
+        //poseStack.popPose();
 
         int i1 = 1;
 
@@ -155,13 +155,13 @@ public class ForgeTrayItemHud {
             int kx = centerX - px + 3 + i * 20;
             renderSlot(graphics, kx, py + 3, items.get(i), i1++, mc.font);
         }
-        RenderSystem.disableBlend();
-        ItemStack topStack = items.get(0);
-        if (!topStack.isEmpty()) {
-            drawHighlight(graphics, screenWidth, py, topStack);
-        }
+        //RenderSystem.disableBlend();
+//        ItemStack topStack = items.get(0);
+//        if (!topStack.isEmpty()) {
+//            drawHighlight(graphics, screenWidth, py, topStack);
+//        }
 
-        poseStack.popPose();
+        //poseStack.popPose();
     }
 
     public void drawHighlight(GuiGraphics graphics, int screenWidth, int py, ItemStack selectedStack) {
@@ -174,15 +174,15 @@ public class ForgeTrayItemHud {
 
         // append "with Food"
         boolean withFood = false;
-        CustomData blockEntityData = selectedStack.get(DataComponents.BLOCK_ENTITY_DATA);
-        CompoundTag tag = blockEntityData != null ? blockEntityData.copyTag() : null;
-        if (tag != null && tag.contains(PlateBlockBlockEntity.ITEMS_TAG)) {
-            tag = tag.getCompound(PlateBlockBlockEntity.ITEMS_TAG);
-            if (tag.contains("Items", Tag.TAG_LIST)) {
-                ListTag plateListTag = tag.getList("Items", 10);
-                withFood = !plateListTag.isEmpty();
-            }
-        }
+//        CustomData blockEntityData = selectedStack.get(DataComponents.BLOCK_ENTITY_DATA);
+//        CompoundTag tag = blockEntityData != null ? blockEntityData.copyTag() : null;
+//        if (tag != null && tag.contains(PlateBlockBlockEntity.ITEMS_TAG)) {
+//            tag = tag.getCompound(PlateBlockBlockEntity.ITEMS_TAG);
+//            if (tag.contains("Items", Tag.TAG_LIST)) {
+//                ListTag plateListTag = tag.getList("Items", 10);
+//                withFood = !plateListTag.isEmpty();
+//            }
+//        }
 
         if (withFood) mutablecomponent =
                 Component.translatable("container.dinnerware.tray.with_food", mutablecomponent);
@@ -194,8 +194,8 @@ public class ForgeTrayItemHud {
 
         l = 255;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+        //RenderSystem.enableBlend();
+        //RenderSystem.defaultBlendFunc();
         graphics.fill(nx - 2, ny - 2, nx + fontWidth + 2, ny + 9 + 2, mc.options.getBackgroundColor(0));
         Font font = IClientItemExtensions.of(selectedStack).getFont(selectedStack, IClientItemExtensions.FontContext.SELECTED_ITEM_NAME);
         if (font == null) {
@@ -204,14 +204,14 @@ public class ForgeTrayItemHud {
             nx = (screenWidth - font.width(highlightTip)) / 2;
             graphics.drawString(font, highlightTip, nx, ny, 0xFFFFFF + (l << 24));
         }
-        RenderSystem.disableBlend();
+        //RenderSystem.disableBlend();
     }
 
     private void renderSlot(GuiGraphics graphics, int pX, int pY, ItemStack pStack, int seed, Font font) {
-        if (!pStack.isEmpty()) {
-            graphics.renderItem(pStack, pX, pY, seed);
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            graphics.renderItemDecorations(font, pStack, pX, pY);
-        }
+//        if (!pStack.isEmpty()) {
+//            graphics.renderItem(pStack, pX, pY, seed);
+//            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+//            graphics.renderItemDecorations(font, pStack, pX, pY);
+//        }
     }
 }

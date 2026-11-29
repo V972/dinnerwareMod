@@ -28,6 +28,7 @@ public enum PlateDefinition {
     BAMBOO("bamboo", () -> Blocks.STRIPPED_BAMBOO_BLOCK),
     CRIMSON("crimson", () -> Blocks.STRIPPED_CRIMSON_STEM),
     WARPED("warped", () -> Blocks.STRIPPED_WARPED_STEM),
+    PALE_OAK("pale_oak", () -> Blocks.STRIPPED_PALE_OAK_LOG),
 
     TERRACOTTA("terracotta", () -> Blocks.TERRACOTTA),
     WHITE_TERRACOTTA("white_terracotta", () -> Blocks.WHITE_TERRACOTTA),

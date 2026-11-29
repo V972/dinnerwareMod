@@ -5,19 +5,17 @@ import net.fabricmc.fabric.api.datagen.v1.provider.FabricAdvancementProvider;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementType;
-import net.minecraft.advancements.critereon.InventoryChangeTrigger;
+import net.minecraft.advancements.criterion.InventoryChangeTrigger;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.v972.dinnerware.DinnerwareConstants;
 import net.v972.dinnerware.advancement.ManualCriterionTrigger;
 import net.v972.dinnerware.block.entity.PlateBlockBlockEntity;
@@ -26,6 +24,7 @@ import net.v972.dinnerware.fabric.registry.FabricModBlockEntities;
 import net.v972.dinnerware.fabric.registry.FabricModBlocks;
 import net.v972.dinnerware.fabric.registry.FabricModItems;
 import net.v972.dinnerware.registry.PlateDefinition;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -45,13 +44,13 @@ public final class DinnerwareFabricAdvancementProvider extends FabricAdvancement
     }
 
     @Override
-    public void generateAdvancement(HolderLookup.Provider registries, Consumer<AdvancementHolder> consumer) {
+    public void generateAdvancement(@NotNull HolderLookup.Provider registries, @NotNull Consumer<AdvancementHolder> consumer) {
         AdvancementHolder root = Advancement.Builder.advancement()
             .display(
                 FabricModItems.icon(),
                 Component.translatable("advancement.dinnerware.root.title"),
                 Component.translatable("advancement.dinnerware.root.description"),
-                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/block/quartz_block_top.png"),
+                Identifier.fromNamespaceAndPath("minecraft", "textures/block/quartz_block_top.png"),
                 AdvancementType.TASK, false, false, true
             )
             .addCriterion("for_free", InventoryChangeTrigger.TriggerInstance.hasItems(new ItemLike[] {}))
@@ -114,26 +113,16 @@ public final class DinnerwareFabricAdvancementProvider extends FabricAdvancement
         NonNullList<ItemStack> goldContents = NonNullList.withSize(PlateBlockBlockEntity.SLOT_COUNT, ItemStack.EMPTY);
         goldContents.set(2, diamondPlate);
 
-        CompoundTag goldInventoryTag = new CompoundTag();
-        ContainerHelper.saveAllItems(goldInventoryTag, goldContents, registries);
-
-        CompoundTag goldBlockEntityTag = new CompoundTag();
-        goldBlockEntityTag.put(PlateBlockBlockEntity.ITEMS_TAG, goldInventoryTag);
-
-        BlockItem.setBlockEntityData(goldPlate, FabricModBlockEntities.plateBlockEntityType(), goldBlockEntityTag);
-
+        TagValueOutput goldData = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        ContainerHelper.saveAllItems(goldData.child(PlateBlockBlockEntity.ITEMS_TAG), goldContents);
+        BlockItem.setBlockEntityData(goldPlate, FabricModBlockEntities.plateBlockEntityType(), goldData);
 
         NonNullList<ItemStack> ironContents = NonNullList.withSize(PlateBlockBlockEntity.SLOT_COUNT, ItemStack.EMPTY);
         ironContents.set(2, goldPlate);
 
-        CompoundTag ironInventoryTag = new CompoundTag();
-        ContainerHelper.saveAllItems(ironInventoryTag, ironContents, registries);
-
-        CompoundTag ironBlockEntityTag = new CompoundTag();
-        ironBlockEntityTag.put(PlateBlockBlockEntity.ITEMS_TAG, ironInventoryTag);
-
-        BlockItem.setBlockEntityData(inceptionPlateStack, FabricModBlockEntities.plateBlockEntityType(), ironBlockEntityTag);
-
+        TagValueOutput ironData = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        ContainerHelper.saveAllItems(ironData.child(PlateBlockBlockEntity.ITEMS_TAG), ironContents);
+        BlockItem.setBlockEntityData(inceptionPlateStack, FabricModBlockEntities.plateBlockEntityType(), ironData);
 
         return inceptionPlateStack;
     }

@@ -1,6 +1,7 @@
 package net.v972.dinnerware.forge;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
@@ -20,22 +21,22 @@ public final class DinnerwareForgePlatform implements DinnerwarePlatform {
 
     @Override
     public @Nullable FoodProperties getFoodProperties(ItemStack stack, Player player) {
-        return stack.getFoodProperties(player);
+        return stack.get(DataComponents.FOOD);
     }
 
     @Override
     public boolean hasCraftingRemainingItem(ItemStack stack) {
-        return stack.hasCraftingRemainingItem();
+        return !getCraftingRemainingItem(stack).isEmpty();
     }
 
     @Override
     public ItemStack getCraftingRemainingItem(ItemStack stack) {
-        return stack.getCraftingRemainingItem();
+        return stack.getCraftingRemainder();
     }
 
     @Override
     public void requestTrayAdvancementCheck(Player player, TrayAdvancementCheckSource source, ItemStack traySnapshot) {
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             ForgeClientNetworkRequests.requestTrayAdvancementCheck(source, traySnapshot);
         }
     }

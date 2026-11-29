@@ -4,14 +4,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.stats.Stats;
-import net.minecraft.util.Mth;
+import net.minecraft.util.ARGB;
 //import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 //import net.minecraft.world.InteractionResultHolder;
@@ -24,13 +22,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.v972.dinnerware.DinnerwareConstants;
@@ -47,19 +47,23 @@ import net.v972.dinnerware.util.ModTags;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class TrayItem extends Item {
     private static final String TAG_ITEMS = "Items";
-    private static final int BAR_COLOR = Mth.color(0.4F, 0.4F, 1.0F);
+    private static final int BAR_COLOR = ARGB.colorFromFloat(1.0F, 0.4F, 0.4F, 1.0F);
 
     public final Block MATERIAL;
 
     public TrayItem(
             @NotNull Block pMaterial,
             Properties pProperties) {
-        super(pProperties);
+        super(pProperties.component(
+            DataComponents.TOOLTIP_DISPLAY,
+            TooltipDisplay.DEFAULT.withHidden(DataComponents.CONTAINER, true)
+        ));
         this.MATERIAL = pMaterial;
     }
 
@@ -125,10 +129,10 @@ public class TrayItem extends Item {
                     contextLevel.removeBlock(pos, false);
                     playInsertSound(contextPlayer, false);
                     contextPlayer.awardStat(Stats.ITEM_USED.get(this));
-                    contextPlayer.getCooldowns().addCooldown(this, 5); // 1/4th of a sec
+                    contextPlayer.getCooldowns().addCooldown(new ItemStack(this), 5); // 1/4th of a sec
                     checkAndAwardTheOneTrayAdvancement(trayStack, contextPlayer);
 
-                    return InteractionResult.sidedSuccess(contextLevel.isClientSide());
+                    return InteractionResult.SUCCESS;
                 }
             } else {
                 InteractionResult result = InteractionResult.PASS;
@@ -164,7 +168,7 @@ public class TrayItem extends Item {
                         plateBlockBlockItem.place(plateContext);
                         contextPlayer.awardStat(Stats.ITEM_USED.get(this));
 
-                        result = InteractionResult.sidedSuccess(contextLevel.isClientSide());
+                        result = InteractionResult.SUCCESS;
                     }
                 }
 
@@ -290,60 +294,54 @@ public class TrayItem extends Item {
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack pStack, @NotNull TooltipContext pContext, List<Component> pTooltipComponents, @NotNull TooltipFlag pIsAdvanced) {
-        String maxFullness = "64";
-        pTooltipComponents.add(
-            Component.translatable("container.dinnerware.tray.fullness",
-                getContentWeight(pStack), maxFullness)
-                .withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(@NotNull ItemStack pStack, @NotNull TooltipContext pContext, @NotNull TooltipDisplay tooltipDisplay,
+                                Consumer<Component> tooltipAdder, @NotNull TooltipFlag pIsAdvanced) {
+        tooltipAdder.accept(Component
+            .translatable("container.dinnerware.tray.fullness", getContentWeight(pStack), "64")
+            .withStyle(ChatFormatting.GRAY)
+        );
 
         List<ItemStack> contents = getContentList(pStack);
 
-        int parsedItems;
         int itemsSize = contents.size();
         int maxLines = DinnerwareConfig.maxTrayTooltipLines();
+        int parsedItems;
 
         for (parsedItems = 0; parsedItems < Math.min(itemsSize, maxLines); parsedItems++) {
+
             ItemStack itemstack = contents.get(parsedItems);
             MutableComponent mutablecomponent = itemstack.getHoverName().copy();
 
             boolean withFood = false;
 
-            CustomData blockEntityData = itemstack.get(DataComponents.BLOCK_ENTITY_DATA);
+            TypedEntityData<BlockEntityType<?>> blockEntityData = itemstack.get(DataComponents.BLOCK_ENTITY_DATA);
+
             if (blockEntityData != null) {
-                CompoundTag tag = blockEntityData.copyTag();
+                CompoundTag tag = blockEntityData.copyTagWithoutId();
 
-                if (tag.contains(PlateBlockBlockEntity.ITEMS_TAG, Tag.TAG_COMPOUND)) {
-                    CompoundTag inventoryTag = tag.getCompound(PlateBlockBlockEntity.ITEMS_TAG);
-
-                    if (inventoryTag.contains("Items", Tag.TAG_LIST)) {
-                        withFood = !inventoryTag
-                            .getList("Items", Tag.TAG_COMPOUND)
-                            .isEmpty();
-                    }
-                }
+                withFood = tag.getCompound(PlateBlockBlockEntity.ITEMS_TAG)
+                    .flatMap(inventoryTag -> inventoryTag.getList("Items"))
+                    .map(items -> !items.isEmpty())
+                    .orElse(false);
             }
 
             if (withFood) {
-                mutablecomponent = Component.translatable(
-                    "container.dinnerware.tray.with_food",
-                    mutablecomponent
-                );
+                mutablecomponent = Component.translatable("container.dinnerware.tray.with_food", mutablecomponent);
             }
 
             if (itemstack.getCount() > 1) {
                 mutablecomponent.append(" x").append(String.valueOf(itemstack.getCount()));
             }
 
-            pTooltipComponents.add(mutablecomponent);
+            tooltipAdder.accept(mutablecomponent);
         }
 
         if (itemsSize - parsedItems > 0) {
-            pTooltipComponents.add(
-                    Component.translatable(
-                            "container.dinnerware.tray.more",
-                            itemsSize - parsedItems
-                    ).withStyle(ChatFormatting.ITALIC)
+            tooltipAdder.accept(
+                Component.translatable(
+                    "container.dinnerware.tray.more",
+                    itemsSize - parsedItems
+                ).withStyle(ChatFormatting.ITALIC)
             );
         }
     }

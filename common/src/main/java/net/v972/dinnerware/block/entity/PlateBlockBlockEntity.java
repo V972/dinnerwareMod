@@ -7,9 +7,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 //import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.Nameable;
@@ -19,18 +21,24 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.v972.dinnerware.config.DinnerwareConfig;
 import net.v972.dinnerware.config.DinnerwareEatingMode;
 import net.v972.dinnerware.inventory.PlateInventory;
 import net.v972.dinnerware.inventory.PlateInventoryContainer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Objects;
 import java.util.OptionalInt;
@@ -128,7 +136,7 @@ public class PlateBlockBlockEntity extends BlockEntity implements MenuProvider, 
         BlockState state = getBlockState();
         level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_ALL);
 
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             level.updateNeighbourForOutputSignal(worldPosition, state.getBlock());
         }
     }
@@ -147,24 +155,24 @@ public class PlateBlockBlockEntity extends BlockEntity implements MenuProvider, 
     // ========================================
 
     @Override
-    protected void loadAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
-        super.loadAdditional(tag, registries);
-        loadClientData(tag, registries);
+    protected void loadAdditional(@NonNull ValueInput input) {
+        super.loadAdditional(input);
+        loadClientData(input);
     }
 
     @Override
-    protected void saveAdditional(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
-        super.saveAdditional(tag, registries);
-        saveClientData(tag, registries);
+    protected void saveAdditional(@NonNull ValueOutput output) {
+        super.saveAdditional(output);
+        if (level != null) {
+            saveClientData(output, level.registryAccess());
+        }
     }
 
     // ========================================
 
     @Override
     public @NotNull CompoundTag getUpdateTag(HolderLookup.@NotNull Provider registries) {
-        CompoundTag pTag = super.getUpdateTag(registries);
-        saveClientData(pTag, registries);
-        return pTag;
+        return saveWithoutMetadata(registries);
     }
 
     // ========================================
@@ -176,28 +184,22 @@ public class PlateBlockBlockEntity extends BlockEntity implements MenuProvider, 
 
     // ========================================
 
-    protected void saveClientData(CompoundTag pTag, HolderLookup.@NotNull Provider registries) {
-        if (pTag == null)
-            pTag = new CompoundTag();
-
+    protected void saveClientData(ValueOutput output, HolderLookup.Provider registries) {
         CompoundTag inventoryTag = new CompoundTag();
         this.inventory.save(inventoryTag, registries);
-        pTag.put(ITEMS_TAG, inventoryTag);
+        output.store(ITEMS_TAG, CompoundTag.CODEC, inventoryTag);
 
         if (this.name != null) {
-            pTag.putString("CustomName", Component.Serializer.toJson(this.name, registries));
+            output.store("CustomName", ComponentSerialization.CODEC, this.name);
         }
     }
 
-    protected void loadClientData(CompoundTag pTag, HolderLookup.@NotNull Provider registries) {
-        if (pTag != null) {
-            if (pTag.contains("CustomName", 8)) {
-                this.name = Component.Serializer.fromJson(pTag.getString("CustomName"), registries);
-            }
-            if (pTag.contains(ITEMS_TAG)) {
-                this.inventory.load(pTag.getCompound(ITEMS_TAG), registries);
-            }
-        }
+    protected void loadClientData(ValueInput input) {
+        input.read(ITEMS_TAG, CompoundTag.CODEC).ifPresent(tag ->
+            this.inventory.load(tag, input.lookup())
+        );
+        input.read("CustomName", ComponentSerialization.CODEC)
+            .ifPresent(component -> this.name = component);
     }
 
     // ========================================
@@ -230,10 +232,11 @@ public class PlateBlockBlockEntity extends BlockEntity implements MenuProvider, 
     public void fromItem(ItemStack pItem) {
         if (this.level == null) return;
 
-        CustomData blockEntityData = pItem.get(DataComponents.BLOCK_ENTITY_DATA);
+        TypedEntityData<BlockEntityType<?>> blockEntityData = pItem.get(DataComponents.BLOCK_ENTITY_DATA);
 
-        if (blockEntityData != null) {
-            loadClientData(blockEntityData.copyTag(), this.level.registryAccess());
+        if (blockEntityData != null && blockEntityData.type() == this.getType()) {
+            loadClientData(TagValueInput.create(ProblemReporter.DISCARDING,
+                this.level.registryAccess(), blockEntityData.copyTagWithoutId()));
         }
 
         Component customName = pItem.get(DataComponents.CUSTOM_NAME);
@@ -242,6 +245,7 @@ public class PlateBlockBlockEntity extends BlockEntity implements MenuProvider, 
         }
     }
 
+
     public ItemStack getItem() {
         return this.getItem(true);
     }
@@ -249,14 +253,14 @@ public class PlateBlockBlockEntity extends BlockEntity implements MenuProvider, 
     public ItemStack getItem(boolean pWithContent) {
         ItemStack itemstack = new ItemStack(getBlock());
         if (!this.isEmpty() && pWithContent) {
-            CompoundTag compoundtag = new CompoundTag();
 
             CompoundTag inventoryTag = new CompoundTag();
             HolderLookup.Provider registries = Objects.requireNonNull(this.level).registryAccess();
             this.inventory.save(inventoryTag, registries);
-            compoundtag.put(ITEMS_TAG, inventoryTag);
+            TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+            output.store(ITEMS_TAG, CompoundTag.CODEC, inventoryTag);
 
-            BlockItem.setBlockEntityData(itemstack, this.getType(), compoundtag);
+            BlockItem.setBlockEntityData(itemstack, this.getType(), output);
         }
 
         if (this.name != null) {
@@ -265,6 +269,7 @@ public class PlateBlockBlockEntity extends BlockEntity implements MenuProvider, 
 
         return itemstack;
     }
+
 
     // ========================================
 
@@ -395,6 +400,15 @@ public class PlateBlockBlockEntity extends BlockEntity implements MenuProvider, 
     }
 
     // ========================================
+
+    @Override
+    public void preRemoveSideEffects(@NonNull BlockPos pPos, @NonNull BlockState pState) {
+        super.preRemoveSideEffects(pPos, pState);
+
+        if (this.level != null && !this.level.isClientSide() && this.doDropContent) {
+            dropContents();
+        }
+    }
 
     public void doDropContent() { doDropContent = true; }
 

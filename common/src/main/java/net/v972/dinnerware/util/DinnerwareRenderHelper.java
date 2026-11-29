@@ -3,8 +3,8 @@ package net.v972.dinnerware.util;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -13,24 +13,26 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.v972.dinnerware.block.entity.PlateBlockBlockEntity;
 import net.v972.dinnerware.config.DinnerwareConfig;
 import org.jetbrains.annotations.NotNull;
+import net.v972.dinnerware.block.entity.renderer.DinnerwareTrayContentsSpecialRenderer.TrayEntry;
 
-import javax.annotation.Nullable;
 import java.util.function.Consumer;
 
 public final class DinnerwareRenderHelper {
     private DinnerwareRenderHelper() {
     }
 
-    public static void positionAndRenderTrayItems(PoseStack pPoseStack, MultiBufferSource pBuffer, ItemRenderer pItemRenderer,
-                                                  NonNullList<ItemStack> pStacks, Direction pFacing, ItemDisplayContext pDisplayContext,
-                                                  @Nullable Level pLevel, int pLightLevel) {
-        // initial offset so that the plate doesn't float above the tray surface.
+    public static void submitTrayItems(PoseStack poseStack, SubmitNodeCollector collector, TrayEntry[] entries,
+                                       int topStackIndex, float firstPersonCounterOffset, ItemDisplayContext displayContext,
+                                       int light, int overlay) {
+
+        // Initial offset so the plate doesn't float above the tray.
         float currentY = -0.01f;
 
         // The following comments are for others who want to understand wtf are all these calculations and what they do,
@@ -41,91 +43,62 @@ public final class DinnerwareRenderHelper {
         // we calculate a counter-offset to make top plates be roughly under the crosshair. That being said,
         // plate tower that's so tall you can't see is still funny af, so we stop countering at 16,
         // because at that point you need to get your screen filled to get the message, buddy.
-        if (DinnerwareConfig.trayDynamicPlateOffset() && //trayDynamicPlateOffset &&
-            (pDisplayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND ||
-            pDisplayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND)) {
+        if (DinnerwareConfig.trayDynamicPlateOffset() &&
+            (displayContext == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND ||
+            displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND)) {
 
-            int plateTowerCount = getPlateTowerCount(pStacks);
-            float estimatedPlateTowerY = getPlateTowerHeight(pStacks, 0, plateTowerCount);
-
-            // since plates can be mixed and matched in diff stacks, 5 plates can be as low as 0.14 and as high as 0.24,
-            // so 0.21 fees like a good middle ground that doesn't counter-offsets too early nor too late...I hope.
-            if (plateTowerCount > 5 && estimatedPlateTowerY > 0.21f) {
-
-                // we get how much plates we need to calculate counter-offset for,
-                // from 6th until 16th, so between 1 (6-5) and 11 (16-5) and subtract it.
-                int platesCountToOffset = Math.min(plateTowerCount - 5, 11);
-                float counterOffset = getPlateTowerHeight(pStacks, 5, platesCountToOffset);
-                currentY -= counterOffset;
-            }
+            // More info at @getTrayCounterOffset()
+            currentY -= firstPersonCounterOffset;
         }
 
-        // To prevent over-rendering and/or clipping of lower plate's content into upper ones, all but topmost's plate
-        // content is omitted from rendering.
-        int topStackIndex = -1;
-        for (int i = pStacks.size() - 1; i >= 0; i--) {
-            if (!pStacks.get(i).isEmpty()) {
-                topStackIndex = i;
-                break;
-            }
-        }
-
-        for (int i = 0; i < pStacks.size(); i++) {
-            var stack = pStacks.get(i);
-            if (stack.isEmpty()) continue;
+        for (int i = 0; i < entries.length; i++) {
+            TrayEntry entry = entries[i];
+            if (entry == null) continue;
 
             currentY += 0.05f;
 
-            ItemStack emptyRenderStack = copyWithoutPlateContents(stack);
-
-            for (int j = 0; j < stack.getCount(); j++) {
+            for (int j = 0; j < entry.count(); j++) {
                 currentY += j == 0 ? 0 : 0.025f;
 
-                pPoseStack.pushPose();
+                poseStack.pushPose();
 
-                // Move to the center
-                pPoseStack.translate(0.5f, currentY, 0.5f);
+                // Move to the center.
+                poseStack.translate(0.5f, currentY, 0.5f);
 
-                // Rotate based on facing
-                switch (pFacing) {
-                    case NORTH -> {} // pPoseStack.mulPose(Axis.YP.rotationDegrees(0));
-                    case WEST -> pPoseStack.mulPose(Axis.YP.rotationDegrees(90));
-                    case SOUTH -> pPoseStack.mulPose(Axis.YP.rotationDegrees(180));
-                    case EAST -> pPoseStack.mulPose(Axis.YN.rotationDegrees(90));
+                // Rotate based on facing (facing south to face away from player). // 1.21.11: no longer needed
+                //poseStack.mulPose(Axis.YP.rotationDegrees(180));
+
+                // Lie flat.
+                poseStack.mulPose(Axis.XP.rotationDegrees(90));
+
+                // Scale down.
+                poseStack.scale(0.45f, 0.45f, 0.45f);
+
+                boolean isTopPlate = i == topStackIndex && j == entry.count() - 1;
+                ItemStackRenderState renderState = isTopPlate ? entry.fullModel() : entry.emptyModel();
+
+                if (renderState != null && !renderState.isEmpty()) {
+                    renderState.submit(poseStack, collector, light, overlay, 0);
                 }
 
-                // Lie flat
-                pPoseStack.mulPose(Axis.XP.rotationDegrees(90));
-
-                // Scale down
-                pPoseStack.scale(0.45f, 0.45f, 0.45f);
-
-                boolean isTopPlate = i == topStackIndex && j == stack.getCount() - 1;
-                ItemStack renderStack = isTopPlate ? stack : emptyRenderStack;
-
-                pItemRenderer.renderStatic(renderStack,
-                    ItemDisplayContext.FIXED, pLightLevel, OverlayTexture.NO_OVERLAY,
-                    pPoseStack, pBuffer, pLevel, i);
-
-                pPoseStack.popPose();
+                poseStack.popPose();
             }
         }
     }
 
 
-    private static ItemStack copyWithoutPlateContents(ItemStack stack) {
-        CustomData blockEntityData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+    public static ItemStack copyWithoutPlateContents(ItemStack stack) {
+        TypedEntityData<BlockEntityType<?>> blockEntityData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
 
-        if (blockEntityData == null ||
-                !blockEntityData.contains(PlateBlockBlockEntity.ITEMS_TAG)) {
+        if (blockEntityData == null || !blockEntityData.contains(PlateBlockBlockEntity.ITEMS_TAG)) {
             return stack;
         }
 
         ItemStack copy = stack.copy();
-        CompoundTag tag = blockEntityData.copyTag();
+        CompoundTag tag = blockEntityData.copyTagWithoutId();
         tag.remove(PlateBlockBlockEntity.ITEMS_TAG);
 
-        copy.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(tag));
+        copy.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(blockEntityData.type(), tag));
 
         return copy;
     }
@@ -167,113 +140,138 @@ public final class DinnerwareRenderHelper {
         return offset;
     }
 
+    public static float getTrayCounterOffset(NonNullList<ItemStack> stacks) {
+        int plateTowerCount = getPlateTowerCount(stacks);
+        float estimatedPlateTowerY = getPlateTowerHeight(stacks, 0, plateTowerCount);
+
+        // since plates can be mixed and matched in diff stacks, 5 plates can be as low as 0.14 and as high as 0.24,
+        // so 0.21 feels like a good middle ground that doesn't counter-offsets too early nor too late...I hope.
+        if (plateTowerCount > 5 && estimatedPlateTowerY > 0.21f) {
+
+            // we get how much plates we need to calculate counter-offset for,
+            // from 6th until 16th, so between 1 (6-5) and 11 (16-5) and subtract it.
+            int platesCountToOffset = Math.min(plateTowerCount - 5, 11);
+            return getPlateTowerHeight(stacks, 5, platesCountToOffset);
+        }
+
+        return 0.0f;
+    }
+
     // ===============================================================
 
-    public static void positionAndRenderPlateItems(PoseStack pPoseStack, MultiBufferSource pBuffer, ItemRenderer pItemRenderer,
-                                                   NonNullList<ItemStack> pStacks, int pNonEmptyCount, Direction pFacing,
-                                                   @javax.annotation.Nullable Level pLevel, int pLightLevel) {
+    public static void submitPlateItems(PoseStack pPoseStack, SubmitNodeCollector collector, ItemStackRenderState[] pItems,
+                                        int pNonEmptyCount, Direction pFacing, int pLightLevel) {
         switch (pNonEmptyCount) {
             case 1 -> {
-                int firstNonEmptySlot = DinnerwareInventoryHelper.getFirstNonEmptySlot(pStacks).orElse(-1);
-                renderItem(
-                    pPoseStack, pItemRenderer, pBuffer,
-                    pStacks.get(firstNonEmptySlot), pFacing, pLevel, pLightLevel,
+                int firstNonEmptySlot = -1;
+                for (int i = 0; i < pItems.length; i++) {
+                    if (!pItems[i].isEmpty()) {
+                        firstNonEmptySlot = i;
+                        break;
+                    }
+                }
+                if (firstNonEmptySlot < 0) return;
+
+                submitItem(
+                    pPoseStack, collector,
+                    pItems[firstNonEmptySlot], pFacing, pLightLevel,
                     0.045f,
-                    (PoseStack p) -> {}, 1
+                    (PoseStack p) -> {}
                 );
             }
-            case 2 -> positionTwoItems(
-                    pPoseStack, pItemRenderer, pBuffer,
-                    pStacks, pFacing, pLevel, pLightLevel
+            case 2 -> submitTwoItems(
+                pPoseStack, collector,
+                pItems, pFacing, pLightLevel
             );
-            case 3 -> positionThreeItems(
-                    pPoseStack, pItemRenderer, pBuffer,
-                    pStacks, pFacing, pLevel, pLightLevel
+            case 3 -> submitThreeItems(
+                pPoseStack, collector,
+                pItems, pFacing, pLightLevel
             );
         }
     }
 
-    private static void positionTwoItems(PoseStack pPoseStack, ItemRenderer pItemRenderer, MultiBufferSource pBuffer,
-                                         NonNullList<ItemStack> pStacks, Direction facing, @javax.annotation.Nullable Level pLevel, int pLightLevel) {
-        ItemStack extraDish = pStacks.get(2);
+    private static void submitTwoItems(PoseStack pPoseStack, SubmitNodeCollector collector, ItemStackRenderState[] pItems,
+                                       Direction pFacing, int pLightLevel) {
+
+        ItemStackRenderState extraDish = pItems[2];
+
         if (!extraDish.isEmpty()) {
-            renderItem(
-                pPoseStack, pItemRenderer, pBuffer,
-                extraDish, facing, pLevel, pLightLevel,
+            submitItem(
+                pPoseStack, collector,
+                extraDish, pFacing, pLightLevel,
                 0.085f,
-                DinnerwareRenderHelper::positionExtraDish, 2
+                DinnerwareRenderHelper::positionExtraDish
             );
 
-            ItemStack leftOverDish = !pStacks.get(0).isEmpty()
-                ? pStacks.get(0)
-                : pStacks.get(1);
-            int slot = pStacks.indexOf(leftOverDish);
-            renderItem(
-                pPoseStack, pItemRenderer, pBuffer,
-                leftOverDish, facing, pLevel, pLightLevel,
+            int slot = !pItems[0].isEmpty() ? 0 : 1;
+            ItemStackRenderState leftOverDish = pItems[slot];
+
+            submitItem(
+                pPoseStack, collector,
+                leftOverDish, pFacing, pLightLevel,
                 0.045f,
-                (PoseStack p) -> {}, slot
+                (PoseStack p) -> {}
             );
         } else {
             boolean rtl = DinnerwareConfig.rightToLeft();
 
-            ItemStack mainDish = pStacks.get(0);
-            renderItem(
-                pPoseStack, pItemRenderer, pBuffer,
-                mainDish, facing, pLevel, pLightLevel,
+            ItemStackRenderState mainDish = pItems[0];
+            submitItem(
+                pPoseStack, collector,
+                mainDish, pFacing, pLightLevel,
                 0.045f,
-                (PoseStack p) -> positionMainDish(p, false, rtl), 0
+                (PoseStack p) -> positionMainDish(p, false, rtl)
             );
 
-            ItemStack sideDish = pStacks.get(1);
-            renderItem(
-                pPoseStack, pItemRenderer, pBuffer,
-                sideDish, facing, pLevel, pLightLevel,
+            ItemStackRenderState sideDish = pItems[1];
+            submitItem(
+                pPoseStack, collector,
+                sideDish, pFacing, pLightLevel,
                 0.07f,
-                (PoseStack p) -> positionSideDish(p, false, rtl), 1
+                (PoseStack p) -> positionSideDish(p, false, rtl)
             );
         }
     }
 
-    private static void positionThreeItems(PoseStack pPoseStack, ItemRenderer pItemRenderer, MultiBufferSource pBuffer,
-                                           NonNullList<ItemStack> pStacks, Direction facing, @javax.annotation.Nullable Level pLevel, int pLightLevel) {
+    private static void submitThreeItems(PoseStack pPoseStack, SubmitNodeCollector collector, ItemStackRenderState[] pItems,
+                                         Direction pFacing, int pLightLevel) {
 
         boolean rtl = DinnerwareConfig.rightToLeft();
 
-        for (int pSlot = 0; pSlot < pStacks.size(); pSlot++) {
-            float yLevel = switch (pSlot) {
+        for (int slot = 0; slot < pItems.length; slot++) {
+            float yLevel = switch (slot) {
                 case 1 -> 0.07f;
                 case 2 -> 0.085f;
                 default -> 0.045f;
             };
 
-            Consumer<PoseStack> precisePositioner = switch (pSlot) {
+            Consumer<PoseStack> precisePositioner = switch (slot) {
                 case 0 -> (PoseStack p) -> positionMainDish(p, true, rtl);
                 case 1 -> (PoseStack p) -> positionSideDish(p, true, rtl);
                 case 2 -> DinnerwareRenderHelper::positionExtraDish;
                 default -> (PoseStack p) -> {};
             };
 
-            renderItem(
-                pPoseStack, pItemRenderer, pBuffer,
-                pStacks.get(pSlot), facing, pLevel, pLightLevel,
+            submitItem(
+                pPoseStack, collector,
+                pItems[slot], pFacing, pLightLevel,
                 yLevel,
-                precisePositioner, pSlot
+                precisePositioner
             );
         }
     }
 
-    private static void renderItem(PoseStack pPoseStack, ItemRenderer pItemRenderer, MultiBufferSource pBuffer,
-                                   ItemStack pStack, Direction facing, @Nullable Level pLevel, int pLightLevel,
-                                   float pY, Consumer<PoseStack> precisePositioner,
-                                   int pSeed) {
+    private static void submitItem(PoseStack pPoseStack, SubmitNodeCollector collector, ItemStackRenderState pItem,
+                                   Direction pFacing, int pLightLevel, float y, Consumer<PoseStack> precisePositioner) {
+        if (pItem.isEmpty()) return;
+
         pPoseStack.pushPose();
 
         // Move to the center
-        pPoseStack.translate(0.5f, pY, 0.5f);
+        pPoseStack.translate(0.5f, y, 0.5f);
 
         // Rotate based on facing
-        switch (facing) {
+        switch (pFacing) {
             case NORTH -> {} // pPoseStack.mulPose(Axis.YP.rotationDegrees(0));
             case WEST -> pPoseStack.mulPose(Axis.YP.rotationDegrees(90));
             case SOUTH -> pPoseStack.mulPose(Axis.YP.rotationDegrees(180));
@@ -289,11 +287,12 @@ public final class DinnerwareRenderHelper {
         // Scale down
         pPoseStack.scale(0.4f, 0.4f, 0.4f);
 
-        pItemRenderer.renderStatic(pStack,
-            ItemDisplayContext.FIXED, pLightLevel, OverlayTexture.NO_OVERLAY,
-            pPoseStack, pBuffer, pLevel, pSeed);
+        pItem.submit(pPoseStack, collector, pLightLevel, OverlayTexture.NO_OVERLAY, 0);
+
         pPoseStack.popPose();
     }
+
+    // ---------------------------------------------------------
 
     private static void positionSideDish(PoseStack pPoseStack, boolean lower, boolean mirrored) {
         // Move to plate edge
@@ -344,6 +343,8 @@ public final class DinnerwareRenderHelper {
         pPoseStack.mulPose(Axis.YP.rotationDegrees(20));
         pPoseStack.mulPose(Axis.XN.rotationDegrees(20));
     }
+
+    // ---------------------------------------------------------
 
     public static int getLightLevel(@NotNull Level level, BlockPos pos) {
         int bLight = level.getBrightness(LightLayer.BLOCK, pos);

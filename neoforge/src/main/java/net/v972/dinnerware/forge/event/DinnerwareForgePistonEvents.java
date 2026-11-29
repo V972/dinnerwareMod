@@ -7,7 +7,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.v972.dinnerware.DinnerwareCommon;
 import net.v972.dinnerware.platform.DinnerwarePistonHooks;
 
-@EventBusSubscriber(modid = DinnerwareCommon.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = DinnerwareCommon.MOD_ID)
 public final class DinnerwareForgePistonEvents {
     private DinnerwareForgePistonEvents() {
     }

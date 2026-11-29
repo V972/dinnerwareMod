@@ -1,8 +1,8 @@
 package net.v972.dinnerware.mixins;
 
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.v972.dinnerware.client.animation.DinnerwareItemAnimations;
 import net.v972.dinnerware.client.animation.DinnerwareThirdPersonAnimationProvider;
@@ -16,30 +16,35 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HumanoidModel.class)
 public abstract class HumanoidModelMixin {
     @Inject(method = "poseRightArm", at = @At("HEAD"), cancellable = true)
-    private void dinnerware$poseRightArm(LivingEntity entity, CallbackInfo callbackInfo) {
-        ProviderLookup lookup = dinnerwareMod$getProviderForArm(entity, HumanoidArm.RIGHT);
+    private void dinnerware$poseRightArm(HumanoidRenderState state, CallbackInfo callbackInfo) {
+        ProviderLookup lookup = dinnerwareMod$getProviderForArm(state, HumanoidArm.RIGHT);
         if (lookup == null) return;
 
         HumanoidModel<?> model = (HumanoidModel<?>) (Object) this;
-        if (lookup.provider().poseRightArm(lookup.stack(), model, entity, entity.getMainArm())) {
+        if (lookup.provider().poseRightArm(lookup.stack(), model, state, state.mainArm)) {
             callbackInfo.cancel();
         }
     }
 
     @Inject(method = "poseLeftArm", at = @At("HEAD"), cancellable = true)
-    private void dinnerware$poseLeftArm(LivingEntity entity, CallbackInfo callbackInfo) {
-        ProviderLookup lookup = dinnerwareMod$getProviderForArm(entity, HumanoidArm.LEFT);
+    private void dinnerware$poseLeftArm(HumanoidRenderState state, CallbackInfo callbackInfo) {
+        ProviderLookup lookup = dinnerwareMod$getProviderForArm(state, HumanoidArm.LEFT);
         if (lookup == null) return;
 
         HumanoidModel<?> model = (HumanoidModel<?>) (Object) this;
-        if (lookup.provider().poseLeftArm(lookup.stack(), model, entity, entity.getMainArm())) {
+        if (lookup.provider().poseLeftArm(lookup.stack(), model, state, state.mainArm)) {
             callbackInfo.cancel();
         }
     }
 
     @Unique
-    private static @Nullable ProviderLookup dinnerwareMod$getProviderForArm(LivingEntity entity, HumanoidArm arm) {
-        ItemStack mainHandStack = entity.getMainHandItem();
+    private static @Nullable ProviderLookup dinnerwareMod$getProviderForArm(HumanoidRenderState state, HumanoidArm arm) {
+        ItemStack mainHandStack = state.getMainHandItemStack();
+
+        ItemStack offHandStack = state.mainArm == HumanoidArm.RIGHT
+            ? state.leftHandItemStack
+            : state.rightHandItemStack;
+
         DinnerwareThirdPersonAnimationProvider mainHandProvider =
             DinnerwareItemAnimations.getThirdPerson(mainHandStack.getItem());
 
@@ -47,7 +52,6 @@ public abstract class HumanoidModelMixin {
             return new ProviderLookup(mainHandStack, mainHandProvider);
         }
 
-        ItemStack offHandStack = entity.getOffhandItem();
         DinnerwareThirdPersonAnimationProvider offHandProvider =
             DinnerwareItemAnimations.getThirdPerson(offHandStack.getItem());
 
@@ -55,9 +59,9 @@ public abstract class HumanoidModelMixin {
             return new ProviderLookup(offHandStack, offHandProvider);
         }
 
-        ItemStack armStack = arm == entity.getMainArm()
-            ? mainHandStack
-            : offHandStack;
+        ItemStack armStack = arm == HumanoidArm.RIGHT
+            ? state.rightHandItemStack
+            : state.leftHandItemStack;
 
         DinnerwareThirdPersonAnimationProvider armProvider =
             DinnerwareItemAnimations.getThirdPerson(armStack.getItem());

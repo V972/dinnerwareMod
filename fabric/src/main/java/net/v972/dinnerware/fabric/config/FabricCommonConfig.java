@@ -7,7 +7,7 @@ import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.cloth.clothconfig.shadowed.blue.endless.jankson.Comment;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.v972.dinnerware.config.DinnerwareEatingMode;
 import org.slf4j.Logger;
 
@@ -165,7 +165,7 @@ public final class FabricCommonConfig implements ConfigData {
     private static boolean isValidItemName(String itemName) {
         if (itemName == null || itemName.isBlank()) return false;
 
-        ResourceLocation itemId = ResourceLocation.tryParse(itemName);
+        Identifier itemId = Identifier.tryParse(itemName);
         if (itemId == null) return false;
 
         boolean namespaceLoaded = FabricLoader

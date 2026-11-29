@@ -2,7 +2,12 @@ package net.v972.dinnerware.fabric.registry;
 
 import com.mojang.datafixers.util.Pair;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
@@ -66,24 +71,24 @@ public final class FabricModBlocks {
         return PLATE_BLOCKS.values();
     }
 
-    public static Iterable<Pair<Block, Ingredient>> getTerracottaPlateBlocksDyeingMap() {
+    public static Iterable<Pair<Block, TagKey<Item>>> getTerracottaPlateBlocksDyeingMap() {
         return Stream.of(
-            new Pair<>(plateBlock(PlateDefinition.WHITE_TERRACOTTA), Ingredient.of(ConventionalItemTags.WHITE_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.ORANGE_TERRACOTTA), Ingredient.of(ConventionalItemTags.ORANGE_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.MAGENTA_TERRACOTTA), Ingredient.of(ConventionalItemTags.MAGENTA_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.LIGHT_BLUE_TERRACOTTA), Ingredient.of(ConventionalItemTags.LIGHT_BLUE_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.YELLOW_TERRACOTTA), Ingredient.of(ConventionalItemTags.YELLOW_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.LIME_TERRACOTTA), Ingredient.of(ConventionalItemTags.LIME_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.PINK_TERRACOTTA), Ingredient.of(ConventionalItemTags.PINK_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.GRAY_TERRACOTTA), Ingredient.of(ConventionalItemTags.GRAY_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.LIGHT_GRAY_TERRACOTTA), Ingredient.of(ConventionalItemTags.LIGHT_GRAY_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.CYAN_TERRACOTTA), Ingredient.of(ConventionalItemTags.CYAN_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.PURPLE_TERRACOTTA), Ingredient.of(ConventionalItemTags.PURPLE_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.BLUE_TERRACOTTA), Ingredient.of(ConventionalItemTags.BLUE_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.BROWN_TERRACOTTA), Ingredient.of(ConventionalItemTags.BROWN_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.GREEN_TERRACOTTA), Ingredient.of(ConventionalItemTags.GREEN_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.RED_TERRACOTTA), Ingredient.of(ConventionalItemTags.RED_DYES)),
-            new Pair<>(plateBlock(PlateDefinition.BLACK_TERRACOTTA), Ingredient.of(ConventionalItemTags.BLACK_DYES))
+            new Pair<>(plateBlock(PlateDefinition.WHITE_TERRACOTTA), ConventionalItemTags.WHITE_DYES),
+            new Pair<>(plateBlock(PlateDefinition.ORANGE_TERRACOTTA), ConventionalItemTags.ORANGE_DYES),
+            new Pair<>(plateBlock(PlateDefinition.MAGENTA_TERRACOTTA), ConventionalItemTags.MAGENTA_DYES),
+            new Pair<>(plateBlock(PlateDefinition.LIGHT_BLUE_TERRACOTTA), ConventionalItemTags.LIGHT_BLUE_DYES),
+            new Pair<>(plateBlock(PlateDefinition.YELLOW_TERRACOTTA), ConventionalItemTags.YELLOW_DYES),
+            new Pair<>(plateBlock(PlateDefinition.LIME_TERRACOTTA), ConventionalItemTags.LIME_DYES),
+            new Pair<>(plateBlock(PlateDefinition.PINK_TERRACOTTA), ConventionalItemTags.PINK_DYES),
+            new Pair<>(plateBlock(PlateDefinition.GRAY_TERRACOTTA), ConventionalItemTags.GRAY_DYES),
+            new Pair<>(plateBlock(PlateDefinition.LIGHT_GRAY_TERRACOTTA), ConventionalItemTags.LIGHT_GRAY_DYES),
+            new Pair<>(plateBlock(PlateDefinition.CYAN_TERRACOTTA), ConventionalItemTags.CYAN_DYES),
+            new Pair<>(plateBlock(PlateDefinition.PURPLE_TERRACOTTA), ConventionalItemTags.PURPLE_DYES),
+            new Pair<>(plateBlock(PlateDefinition.BLUE_TERRACOTTA), ConventionalItemTags.BLUE_DYES),
+            new Pair<>(plateBlock(PlateDefinition.BROWN_TERRACOTTA), ConventionalItemTags.BROWN_DYES),
+            new Pair<>(plateBlock(PlateDefinition.GREEN_TERRACOTTA), ConventionalItemTags.GREEN_DYES),
+            new Pair<>(plateBlock(PlateDefinition.RED_TERRACOTTA), ConventionalItemTags.RED_DYES),
+            new Pair<>(plateBlock(PlateDefinition.BLACK_TERRACOTTA), ConventionalItemTags.BLACK_DYES)
         )::iterator;
     }
 
@@ -93,7 +98,7 @@ public final class FabricModBlocks {
         return switch (definition) {
             case BEDROCK -> new PlateBlock(
                 definition.material(),
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
                     // --- copy of relevant Bedrock properties ---
                     .mapColor(MapColor.STONE)
                     .instrument(NoteBlockInstrument.BASEDRUM)
@@ -104,61 +109,66 @@ public final class FabricModBlocks {
 
             case OBSIDIAN -> new PlateBlock(
                 definition.material(),
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
                     .pushReaction(PushReaction.BLOCK)
             );
 
             case QUARTZ -> new PlateBlock(
                 definition.material(),
-                Ingredient.of(ConventionalItemTags.QUARTZ_GEMS),
+                Ingredient.of(Items.QUARTZ),
                 1,
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
             );
 
             case IRON -> new PlateBlock(
                 definition.material(),
-                Ingredient.of(ConventionalItemTags.IRON_INGOTS),
+                Ingredient.of(Items.IRON_INGOT),
                 1,
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
             );
 
             case GOLD -> new PlateBlock(
                 definition.material(),
-                Ingredient.of(ConventionalItemTags.GOLD_INGOTS),
+                Ingredient.of(Items.GOLD_INGOT),
                 1,
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
             );
 
             case DIAMOND -> new PlateBlock(
                 definition.material(),
-                Ingredient.of(ConventionalItemTags.DIAMOND_GEMS),
+                Ingredient.of(Items.DIAMOND),
                 1,
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
             );
 
             case CHISELED_NETHER_BRICKS -> new PlateBlock(
                 definition.material(),
                 Ingredient.of(Items.NETHER_BRICK),
                 1,
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
             );
 
             case PURPUR -> new PlateBlock(
                 definition.material(),
                 Ingredient.of(Items.POPPED_CHORUS_FRUIT),
                 1,
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
             );
 
             default -> new PlateBlock(
                 definition.material(),
-                defaultPlateProperties()
+                defaultPlateProperties(definition)
             );
         };
     }
 
-    private static BlockBehaviour.Properties defaultPlateProperties() {
+    private static BlockBehaviour.Properties defaultPlateProperties(PlateDefinition definition) {
+        ResourceKey<Block> key = ResourceKey.create(
+            Registries.BLOCK, DinnerwareConstants.id(definition.block())
+        );
+
         return BlockBehaviour.Properties.of()
+            .setId(key)
             .strength(0.3F)
             .isValidSpawn(Blocks::never)
             .isRedstoneConductor((state, level, pos) -> false)

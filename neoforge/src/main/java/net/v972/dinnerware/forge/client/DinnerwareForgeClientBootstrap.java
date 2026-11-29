@@ -8,37 +8,26 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.v972.dinnerware.DinnerwareCommon;
 //import net.v972.dinnerware.forge.client.hud.ForgeTrayItemHud;
+import net.v972.dinnerware.DinnerwareConstants;
+import net.v972.dinnerware.block.entity.renderer.*;
 import net.v972.dinnerware.forge.registry.ForgeModBlockEntities;
-import net.v972.dinnerware.block.entity.renderer.DinnerwareBEWLR;
-import net.v972.dinnerware.block.entity.renderer.DinnerwareBEWLRManager;
-import net.v972.dinnerware.block.entity.renderer.PlateBlockBlockEntityRenderer;
 import net.v972.dinnerware.client.animation.DinnerwareItemAnimations;
 import net.v972.dinnerware.client.animation.TrayThirdPersonAnimationProvider;
 import net.v972.dinnerware.forge.registry.ForgeModItems;
 import net.v972.dinnerware.forge.registry.ForgeModMenuTypes;
 import net.v972.dinnerware.screen.PlateScreen;
 
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
-@EventBusSubscriber(modid = DinnerwareCommon.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = DinnerwareCommon.MOD_ID, value = Dist.CLIENT)
 public final class DinnerwareForgeClientBootstrap {
     private DinnerwareForgeClientBootstrap() {
     }
 
     @SubscribeEvent
     public static void onClientSetup(final FMLClientSetupEvent event) {
-        // Registers the "DinnerwareBEWLR" to the given item sets
-        DinnerwareBEWLRManager.register(
-            Stream.concat(
-                ForgeModItems.getKnownPlateItemsSet().stream(),
-                ForgeModItems.getTrayItemsSet().stream()
-            ).collect(Collectors.toSet()),
-            DinnerwareBEWLR::new
-        );
-
         registerItemAnimations();
     }
 
@@ -53,6 +42,16 @@ public final class DinnerwareForgeClientBootstrap {
     @SubscribeEvent
     public static void registerBlockEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ForgeModBlockEntities.plateBlockEntityType(), PlateBlockBlockEntityRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void registerSpecialModelRenderers(RegisterSpecialModelRendererEvent event) {
+        event.register(DinnerwareConstants.id("plate_contents"),
+            DinnerwarePlateContentsSpecialRenderer.Unbaked.MAP_CODEC
+        );
+        event.register(DinnerwareConstants.id("tray_contents"),
+            DinnerwareTrayContentsSpecialRenderer.Unbaked.MAP_CODEC
+        );
     }
 
     @SubscribeEvent

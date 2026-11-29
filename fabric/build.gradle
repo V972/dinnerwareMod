@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'fabric-loom' version "${loom_version}"
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
 }
 
 configurations {
@@ -47,9 +47,6 @@ fabricApi {
 }
 
 loom {
-    mixin {
-        defaultRefmapName.set("${mod_id}.refmap.json")
-    }
     runs {
         datagen {
             property(
@@ -58,6 +55,10 @@ loom {
             )
         }
     }
+}
+
+tasks.named('sourcesJar') {
+    dependsOn tasks.named('runDatagen')
 }
 
 dependencies {

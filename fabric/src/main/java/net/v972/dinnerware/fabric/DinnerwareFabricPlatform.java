@@ -11,7 +11,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 import net.v972.dinnerware.fabric.client.network.FabricClientNetworkRequests;
@@ -26,12 +25,12 @@ public final class DinnerwareFabricPlatform implements DinnerwarePlatform {
     public void openPlateMenu(ServerPlayer player, MenuProvider menuProvider, BlockPos pos) {
         player.openMenu(new ExtendedScreenHandlerFactory<BlockPos>() {
             @Override
-            public BlockPos getScreenOpeningData(ServerPlayer player) {
+            public BlockPos getScreenOpeningData(@NotNull ServerPlayer player) {
                 return pos;
             }
 
             @Override
-            public Component getDisplayName() {
+            public @NotNull Component getDisplayName() {
                 return menuProvider.getDisplayName();
             }
 
@@ -53,21 +52,17 @@ public final class DinnerwareFabricPlatform implements DinnerwarePlatform {
 
     @Override
     public boolean hasCraftingRemainingItem(ItemStack stack) {
-        return stack.getItem().hasCraftingRemainingItem();
+        return !getCraftingRemainingItem(stack).isEmpty();
     }
 
     @Override
     public ItemStack getCraftingRemainingItem(ItemStack stack) {
-        Item remainder = stack.getItem().getCraftingRemainingItem();
-
-        return remainder == null
-            ? ItemStack.EMPTY
-            : new ItemStack(remainder);
+        return stack.getItem().getCraftingRemainder().copy();
     }
 
     @Override
     public void requestTrayAdvancementCheck(Player player, TrayAdvancementCheckSource source, ItemStack traySnapshot ) {
-        if (!player.level().isClientSide) return;
+        if (!player.level().isClientSide()) return;
 
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) {
             return;

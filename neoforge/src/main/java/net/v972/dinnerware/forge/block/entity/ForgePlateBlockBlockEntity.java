@@ -1,39 +1,33 @@
 package net.v972.dinnerware.forge.block.entity;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraft.world.level.storage.ValueInput;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.v972.dinnerware.block.entity.PlateBlockBlockEntity;
 import net.v972.dinnerware.forge.inventory.ForgePlateInventoryItemHandler;
 import org.jetbrains.annotations.NotNull;
 
 public class ForgePlateBlockBlockEntity extends PlateBlockBlockEntity {
-    private final IItemHandler itemHandler = new ForgePlateInventoryItemHandler(this.getInventory());
+    private final ResourceHandler<ItemResource> itemHandler = new ForgePlateInventoryItemHandler(this.getInventory());
 
     public ForgePlateBlockBlockEntity(BlockPos pos, BlockState blockState) {
         super(pos, blockState);
     }
 
-    public IItemHandler getItemHandler() {
+    public ResourceHandler<ItemResource> getItemHandler() {
         return itemHandler;
     }
 
     @Override
-    public void handleUpdateTag(@NotNull CompoundTag tag,
-                                HolderLookup.@NotNull Provider registries) {
-        loadClientData(tag, registries);
+    public void handleUpdateTag(@NotNull ValueInput input) {
+        loadClientData(input);
     }
 
     @Override
-    public void onDataPacket(@NotNull Connection net, ClientboundBlockEntityDataPacket pkt,
-                             HolderLookup.@NotNull Provider registries) {
-        CompoundTag tag = pkt.getTag();
-        if (tag != null) {
-            loadClientData(tag, registries);
-        }
+    public void onDataPacket(@NotNull Connection net, @NotNull ValueInput input) {
+        loadClientData(input);
     }
 }

@@ -33,7 +33,7 @@ public final class DinnerwareForgeLifecycleEvents {
 
     public static void registerCapabilities(final RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(
-            Capabilities.ItemHandler.BLOCK,
+            Capabilities.Item.BLOCK,
             ForgeModBlockEntities.PLATE_BLOCK_BE.get(),
             (blockEntity, side) ->
                 ((ForgePlateBlockBlockEntity) blockEntity).getItemHandler()

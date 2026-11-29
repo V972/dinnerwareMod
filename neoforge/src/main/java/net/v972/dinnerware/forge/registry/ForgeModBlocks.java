@@ -1,7 +1,11 @@
 package net.v972.dinnerware.forge.registry;
 
 import com.mojang.datafixers.util.Pair;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
@@ -15,9 +19,11 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.v972.dinnerware.DinnerwareCommon;
+import net.v972.dinnerware.DinnerwareConstants;
 import net.v972.dinnerware.block.custom.PlateBlock;
 import net.v972.dinnerware.registry.PlateDefinition;
 
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 
@@ -38,24 +44,24 @@ public class ForgeModBlocks {
     );
 
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_QUARTZ = registerPlateBlock(PlateDefinition.QUARTZ,
-            Ingredient.of(Tags.Items.GEMS_QUARTZ), 1);
+            () -> ingredientFromTag(Tags.Items.GEMS_QUARTZ), 1);
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_CHISELED_QUARTZ = registerPlateBlock(PlateDefinition.CHISELED_QUARTZ);
 
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_IRON = registerPlateBlock(PlateDefinition.IRON,
-            Ingredient.of(Tags.Items.INGOTS_IRON), 1);
+            () -> ingredientFromTag(Tags.Items.INGOTS_IRON), 1);
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_GOLD = registerPlateBlock(PlateDefinition.GOLD,
-            Ingredient.of(Tags.Items.INGOTS_GOLD), 1);
+            () -> ingredientFromTag(Tags.Items.INGOTS_GOLD), 1);
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_DIAMOND = registerPlateBlock(PlateDefinition.DIAMOND,
-            Ingredient.of(Tags.Items.GEMS_DIAMOND), 1);
+            () -> ingredientFromTag(Tags.Items.GEMS_DIAMOND), 1);
 
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_OBSIDIAN = registerPlateBlock(PlateDefinition.OBSIDIAN);
 
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_POLISHED_BLACKSTONE = registerPlateBlock(PlateDefinition.POLISHED_BLACKSTONE);
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_CHISELED_NETHER_BRICKS = registerPlateBlock(PlateDefinition.CHISELED_NETHER_BRICKS,
-            Ingredient.of(Items.NETHER_BRICK), 1);
+            () -> Ingredient.of(Items.NETHER_BRICK), 1);
 
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_PURPUR = registerPlateBlock(PlateDefinition.PURPUR,
-            Ingredient.of(Items.POPPED_CHORUS_FRUIT), 1);
+            () -> Ingredient.of(Items.POPPED_CHORUS_FRUIT), 1);
 
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_OAK = registerPlateBlock(PlateDefinition.OAK);
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_BIRCH = registerPlateBlock(PlateDefinition.BIRCH);
@@ -66,6 +72,7 @@ public class ForgeModBlocks {
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_CHERRY = registerPlateBlock(PlateDefinition.CHERRY);
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_MANGROVE = registerPlateBlock(PlateDefinition.MANGROVE);
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_BAMBOO = registerPlateBlock(PlateDefinition.BAMBOO);
+    public static final DeferredHolder<Block, Block> PLATE_BLOCK_PALE_OAK = registerPlateBlock(PlateDefinition.PALE_OAK);
 
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_CRIMSON = registerPlateBlock(PlateDefinition.CRIMSON);
     public static final DeferredHolder<Block, Block> PLATE_BLOCK_WARPED = registerPlateBlock(PlateDefinition.WARPED);
@@ -116,24 +123,24 @@ public class ForgeModBlocks {
         return BLOCK.getEntries().stream().<Block>map(DeferredHolder::get).toList();
     }
 
-    public static Iterable<Pair<Block, Ingredient>> getTerracottaPlateBlocksDyeingMap() {
+    public static Iterable<Pair<Block, TagKey<Item>>> getTerracottaPlateBlocksDyeingMap() {
         return Stream.of(
-            new Pair<>(PLATE_BLOCK_WHITE_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_WHITE)),
-            new Pair<>(PLATE_BLOCK_ORANGE_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_ORANGE)),
-            new Pair<>(PLATE_BLOCK_MAGENTA_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_MAGENTA)),
-            new Pair<>(PLATE_BLOCK_LIGHT_BLUE_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_LIGHT_BLUE)),
-            new Pair<>(PLATE_BLOCK_YELLOW_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_YELLOW)),
-            new Pair<>(PLATE_BLOCK_LIME_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_LIME)),
-            new Pair<>(PLATE_BLOCK_PINK_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_PINK)),
-            new Pair<>(PLATE_BLOCK_GRAY_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_GRAY)),
-            new Pair<>(PLATE_BLOCK_LIGHT_GRAY_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_LIGHT_GRAY)),
-            new Pair<>(PLATE_BLOCK_CYAN_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_CYAN)),
-            new Pair<>(PLATE_BLOCK_PURPLE_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_PURPLE)),
-            new Pair<>(PLATE_BLOCK_BLUE_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_BLUE)),
-            new Pair<>(PLATE_BLOCK_BROWN_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_BROWN)),
-            new Pair<>(PLATE_BLOCK_GREEN_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_GREEN)),
-            new Pair<>(PLATE_BLOCK_RED_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_RED)),
-            new Pair<>(PLATE_BLOCK_BLACK_TERRACOTTA.get(), Ingredient.of(Tags.Items.DYES_BLACK))
+            new Pair<>(PLATE_BLOCK_WHITE_TERRACOTTA.get(), Tags.Items.DYES_WHITE),
+            new Pair<>(PLATE_BLOCK_ORANGE_TERRACOTTA.get(), Tags.Items.DYES_ORANGE),
+            new Pair<>(PLATE_BLOCK_MAGENTA_TERRACOTTA.get(), Tags.Items.DYES_MAGENTA),
+            new Pair<>(PLATE_BLOCK_LIGHT_BLUE_TERRACOTTA.get(), Tags.Items.DYES_LIGHT_BLUE),
+            new Pair<>(PLATE_BLOCK_YELLOW_TERRACOTTA.get(), Tags.Items.DYES_YELLOW),
+            new Pair<>(PLATE_BLOCK_LIME_TERRACOTTA.get(), Tags.Items.DYES_LIME),
+            new Pair<>(PLATE_BLOCK_PINK_TERRACOTTA.get(), Tags.Items.DYES_PINK),
+            new Pair<>(PLATE_BLOCK_GRAY_TERRACOTTA.get(), Tags.Items.DYES_GRAY),
+            new Pair<>(PLATE_BLOCK_LIGHT_GRAY_TERRACOTTA.get(), Tags.Items.DYES_LIGHT_GRAY),
+            new Pair<>(PLATE_BLOCK_CYAN_TERRACOTTA.get(), Tags.Items.DYES_CYAN),
+            new Pair<>(PLATE_BLOCK_PURPLE_TERRACOTTA.get(), Tags.Items.DYES_PURPLE),
+            new Pair<>(PLATE_BLOCK_BLUE_TERRACOTTA.get(), Tags.Items.DYES_BLUE),
+            new Pair<>(PLATE_BLOCK_BROWN_TERRACOTTA.get(), Tags.Items.DYES_BROWN),
+            new Pair<>(PLATE_BLOCK_GREEN_TERRACOTTA.get(), Tags.Items.DYES_GREEN),
+            new Pair<>(PLATE_BLOCK_RED_TERRACOTTA.get(), Tags.Items.DYES_RED),
+            new Pair<>(PLATE_BLOCK_BLACK_TERRACOTTA.get(), Tags.Items.DYES_BLACK)
         )::iterator;
     }
 
@@ -141,12 +148,12 @@ public class ForgeModBlocks {
 
     private static DeferredHolder<Block, Block> registerPlateBlock(PlateDefinition definition) {
         return BLOCK.register(definition.block(),
-            () -> new PlateBlock(definition.material(), getDefaultPlateProperties()));
+            () -> new PlateBlock(definition.material(), withPlateId(definition, getDefaultPlateProperties())));
     }
 
     private static DeferredHolder<Block, Block> registerPlateBlock(
         PlateDefinition definition,
-        Ingredient pCraftMaterial,
+        Supplier<Ingredient> pCraftMaterial,
         int pCraftingAmount
     ) {
         return BLOCK.register(definition.block(),
@@ -154,15 +161,14 @@ public class ForgeModBlocks {
                 definition.material(),
                 pCraftMaterial,
                 pCraftingAmount,
-                getDefaultPlateProperties()));
+                withPlateId(definition, getDefaultPlateProperties())));
     }
 
     private static DeferredHolder<Block, Block> registerPlateBlock(
         PlateDefinition definition,
-        BlockBehaviour.Properties properties
-    ) {
+        BlockBehaviour.Properties properties) {
         return BLOCK.register(definition.block(),
-            () -> new PlateBlock(definition.material(), properties));
+            () -> new PlateBlock(definition.material(), withPlateId(definition, properties)));
     }
 
     private static BlockBehaviour.Properties getDefaultPlateProperties() {
@@ -175,6 +181,18 @@ public class ForgeModBlocks {
             .pushReaction(PushReaction.DESTROY)
             .instabreak()
         ;
+    }
+
+    private static Ingredient ingredientFromTag(TagKey<Item> tag) {
+        return Ingredient.of(BuiltInRegistries.ITEM.getOrThrow(tag));
+    }
+
+    private static BlockBehaviour.Properties withPlateId(PlateDefinition definition, BlockBehaviour.Properties properties) {
+        return properties.setId(
+            ResourceKey.create(
+                Registries.BLOCK, DinnerwareConstants.id(definition.block())
+            )
+        );
     }
 
     // ========================================

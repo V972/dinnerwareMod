@@ -1,7 +1,7 @@
 package net.v972.dinnerware.forge.config;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -118,7 +118,7 @@ public class ForgeCommonConfig
     private static boolean validateItemName(final Object obj)
     {
         if (!(obj instanceof final String itemName)) return false;
-        var resLoc = ResourceLocation.parse(itemName);
+        var resLoc = Identifier.parse(itemName);
         return
             !ModList.get().isLoaded(resLoc.getNamespace()) ||
             BuiltInRegistries.ITEM.containsKey(resLoc);

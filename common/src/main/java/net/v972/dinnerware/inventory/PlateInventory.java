@@ -4,10 +4,11 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
+import net.v972.dinnerware.compat.InventorySerializationCompat;
 import net.v972.dinnerware.config.DinnerwareConfig;
+import net.v972.dinnerware.platform.PlatformHooks;
 import net.v972.dinnerware.util.ModTags;
 import org.jetbrains.annotations.NotNull;
 
@@ -81,6 +82,15 @@ public final class PlateInventory {
     public void setStackInSlot(int slot, @NotNull ItemStack stack) {
         validateSlot(slot);
         this.items.set(slot, stack);
+        changed();
+    }
+
+    public void setStackInSlotWithoutUpdate(int slot, @NotNull ItemStack stack) {
+        validateSlot(slot);
+        this.items.set(slot, stack);
+    }
+
+    public void notifyChanged() {
         changed();
     }
 
@@ -163,12 +173,12 @@ public final class PlateInventory {
 
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("Size", getSlotCount());
-        ContainerHelper.saveAllItems(tag, this.items, registries);
+        InventorySerializationCompat.saveItems(tag, this.items, registries);
     }
 
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         clearContentWithoutUpdate();
-        ContainerHelper.loadAllItems(tag, this.items, registries);
+        InventorySerializationCompat.loadItems(tag, this.items, registries);
     }
 
     public boolean canPlaceItem(int slot, @NotNull ItemStack stack) {
@@ -187,17 +197,13 @@ public final class PlateInventory {
         }
 
         FoodProperties food = stack.get(DataComponents.FOOD);
-        if (food == null) {
+        if (food == null || !PlatformHooks.isConsumable(stack)) {
             return false;
         }
 
-        boolean isFoodContainerFood = food.usingConvertsTo()
-            .map(remainder -> remainder.is(ModTags.Items.FOOD_CONTAINERS))
-            .orElse(false);
-
-        boolean isDrinkContainerFood = food.usingConvertsTo()
-            .map(remainder -> remainder.is(ModTags.Items.DRINK_CONTAINERS))
-            .orElse(false);
+        ItemStack remainder = PlatformHooks.getUseRemainder(stack);
+        boolean isFoodContainerFood = remainder.is(ModTags.Items.FOOD_CONTAINERS);
+        boolean isDrinkContainerFood = remainder.is(ModTags.Items.DRINK_CONTAINERS);
 
         return !isFoodContainerFood && (!isFoodSlot(slot) || !isDrinkContainerFood);
     }

@@ -8,24 +8,24 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.stats.Stats;
-import net.minecraft.world.*;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -33,13 +33,15 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -61,25 +63,32 @@ import net.v972.dinnerware.util.ModTags;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.function.Supplier;
 
 public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
     public static VoxelShape SHAPE = Block.box(3, 0, 3, 13, 1.5, 13);
 
     public final Block MATERIAL;
-    public final Ingredient CRAFTING_MATERIAL;
+    public final Supplier<Ingredient> CRAFTING_MATERIAL;
     public final int CRAFTING_AMOUNT;
 
     public PlateBlock(
-            @NotNull Block pMaterial,
-            @NotNull Ingredient pCraftMaterial,
-            int pCraftingAmount,
-            Properties pProperties) {
+        @NotNull Block pMaterial,
+        @NotNull Ingredient pCraftMaterial,
+        int pCraftingAmount,
+        Properties pProperties) {
+        this(pMaterial, () -> pCraftMaterial, pCraftingAmount, pProperties);
+    }
+
+    public PlateBlock(
+        @NotNull Block pMaterial,
+        @NotNull Supplier<Ingredient> pCraftMaterial,
+        int pCraftingAmount,
+        Properties pProperties) {
         super(pProperties);
         this.MATERIAL = pMaterial;
         this.CRAFTING_MATERIAL = pCraftMaterial;
@@ -123,7 +132,7 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
 
             Ingredient.CODEC
                 .fieldOf("crafting_material")
-                .forGetter(block -> block.CRAFTING_MATERIAL),
+                .forGetter(block -> block.CRAFTING_MATERIAL.get()),
 
             Codec.INT
                 .fieldOf("crafting_amount")
@@ -144,10 +153,12 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
     }
 
     @Override
-    public @NotNull BlockState updateShape(@NotNull BlockState pState, @NotNull Direction pDirection, @NotNull BlockState pNeighborState, @NotNull LevelAccessor pLevel, @NotNull BlockPos pCurrentPos, @NotNull BlockPos pNeighborPos) {
+    public @NotNull BlockState updateShape(@NotNull BlockState pState, @NotNull LevelReader pLevel, @NotNull ScheduledTickAccess pScheduledTicks,
+                                            @NotNull BlockPos pCurrentPos, @NotNull Direction pDirection, @NotNull BlockPos pNeighborPos,
+                                            @NotNull BlockState pNeighborState, @NotNull RandomSource pRandom) {
         return pDirection == Direction.DOWN && !this.canSurvive(pState, pLevel, pCurrentPos)
             ? Blocks.AIR.defaultBlockState()
-            : super.updateShape(pState, pDirection, pNeighborState, pLevel, pCurrentPos, pNeighborPos);
+            : super.updateShape(pState, pLevel, pScheduledTicks, pCurrentPos, pDirection, pNeighborPos, pNeighborState, pRandom);
     }
 
     @Override
@@ -202,23 +213,10 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
     }
 
     @Override
-    public int getAnalogOutputSignal(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos) {
+    public int getAnalogOutputSignal(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Direction pDirection) {
         return pLevel.getBlockEntity(pPos) instanceof PlateBlockBlockEntity plateEntity
             ? plateEntity.getComparatorOutput()
             : 0;
-    }
-
-    @Override
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        if (!pState.is(pNewState.getBlock())) {
-            BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
-            if (blockEntity instanceof PlateBlockBlockEntity plateEntity) {
-                if(plateEntity.isDoDropContent())
-                    plateEntity.dropContents();
-            }
-        }
-
-        super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
     }
 
     @Override
@@ -247,8 +245,8 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
     }
 
     @Override
-    public void setPlacedBy(Level pLevel, BlockPos pPos, BlockState pState, @Nullable LivingEntity pPlacer, ItemStack pStack) {
-        if (pLevel.isClientSide) {
+    public void setPlacedBy(Level pLevel, @NotNull BlockPos pPos, @NotNull BlockState pState, @Nullable LivingEntity pPlacer, @NotNull ItemStack pStack) {
+        if (pLevel.isClientSide()) {
             pLevel.getBlockEntity(pPos, DinnerwareBlockEntities.plateBlockEntityType()).ifPresent((be) -> {
                 be.fromItem(pStack);
             });
@@ -260,8 +258,9 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
     }
 
     @Override
-    public void entityInside(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Entity pEntity) {
-        if (pLevel.isClientSide || !DinnerwareConfig.fragilePlates()) return;
+    public void entityInside(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Entity pEntity,
+                             @NotNull InsideBlockEffectApplier effectApplier, boolean pastEdges) {
+        if (pLevel.isClientSide() || !DinnerwareConfig.fragilePlates()) return;
         if (MATERIAL == Blocks.BEDROCK) return;
         if (pEntity.getType().is(ModTags.Entities.FRAGILE_PLATE_IGNORED)) return;
 
@@ -279,47 +278,20 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
         }
     }
 
-    public void appendHoverText(@NotNull ItemStack pStack, @NotNull Item.TooltipContext pContext, @NotNull List<Component> pTooltip, @NotNull TooltipFlag pFlag) {
-        super.appendHoverText(pStack, pContext, pTooltip, pFlag);
-
-        CustomData blockEntityData = pStack.get(DataComponents.BLOCK_ENTITY_DATA);
-        if (blockEntityData == null) return;
-        CompoundTag compoundtag = blockEntityData.copyTag();
-        if (compoundtag.contains(PlateBlockBlockEntity.ITEMS_TAG)) {
-            compoundtag = compoundtag.getCompound(PlateBlockBlockEntity.ITEMS_TAG);
-            if (compoundtag.contains("Items", Tag.TAG_LIST)) {
-                NonNullList<ItemStack> nonnulllist = NonNullList.withSize(3, ItemStack.EMPTY);
-                ContainerHelper.loadAllItems(compoundtag, nonnulllist, Objects.requireNonNull(pContext.registries()));
-                for(ItemStack itemstack : nonnulllist) {
-                    if (itemstack.isEmpty()) continue;
-                    MutableComponent mutablecomponent = itemstack.getHoverName().copy();
-                    mutablecomponent.append(" x").append(String.valueOf(itemstack.getCount()));
-                    pTooltip.add(mutablecomponent);
-                }
-            }
-        }
-    }
-
     @Override
-    protected @NotNull ItemInteractionResult useItemOn(
-            @NotNull ItemStack pStack,
-            @NotNull BlockState pState,
-            Level pLevel,
-            @NotNull BlockPos pPos,
-            @NotNull Player pPlayer,
-            @NotNull InteractionHand pHand,
-            @NotNull BlockHitResult pHit) {
+    protected @NotNull InteractionResult useItemOn(@NotNull ItemStack pStack, @NotNull BlockState pState, @NotNull Level pLevel,
+            @NotNull BlockPos pPos, @NotNull Player pPlayer, @NotNull InteractionHand pHand, @NotNull BlockHitResult pHit) {
 
-        BlockEntity bEntity = pLevel.getBlockEntity(pPos);
-        if (!(bEntity instanceof PlateBlockBlockEntity plateEntity)) {
-            return ItemInteractionResult.FAIL;
+        BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
+        if (!(blockEntity instanceof PlateBlockBlockEntity plateEntity)) {
+            return InteractionResult.FAIL;
         }
 
         // clicking with tray
         if (pStack.is(ModTags.Items.TRAYS)) {
-            return pPlayer.getCooldowns().isOnCooldown(pStack.getItem())
-                ? ItemInteractionResult.FAIL
-                : ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            return pPlayer.getCooldowns().isOnCooldown(pStack)
+                    ? InteractionResult.FAIL
+                    : InteractionResult.PASS;
         }
 
         if (pPlayer.isCrouching() || plateEntity.isEmpty()) {
@@ -329,12 +301,10 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
             }
 
             // on client swing arm
-            return ItemInteractionResult.sidedSuccess(pLevel.isClientSide());
+            return InteractionResult.SUCCESS;
         }
 
-        return toItemInteractionResult(
-            attemptEat(pLevel, pPos, pHit, plateEntity, pPlayer)
-        );
+        return attemptEat(pLevel, pPos, pHit, plateEntity, pPlayer);
     }
 
     @Override
@@ -357,24 +327,14 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
             }
 
             // on client swing arm
-            return InteractionResult.sidedSuccess(pLevel.isClientSide());
+            return InteractionResult.SUCCESS;
         }
 
         return attemptEat(pLevel, pPos, pHit, plateEntity, pPlayer);
     }
 
-    private static ItemInteractionResult toItemInteractionResult(InteractionResult result) {
-        return switch (result) {
-            case SUCCESS, SUCCESS_NO_ITEM_USED -> ItemInteractionResult.SUCCESS;
-            case CONSUME -> ItemInteractionResult.CONSUME;
-            case CONSUME_PARTIAL -> ItemInteractionResult.CONSUME_PARTIAL;
-            case FAIL -> ItemInteractionResult.FAIL;
-            case PASS -> ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        };
-    }
-
     public static void playBreakEffects(Level level, @Nullable Player excludedPlayer, BlockPos pos, BlockState state) {
-        if (!level.isClientSide) level.levelEvent(excludedPlayer, 2001, pos, Block.getId(state));
+        if (!level.isClientSide()) level.levelEvent(excludedPlayer, 2001, pos, Block.getId(state));
     }
 
     private static boolean hasSilkTouch(Level level, ItemStack stack) {
@@ -392,7 +352,7 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
     }
 
     private static void breakPlateWithContents(PlateBlockBlockEntity pPlateEntity, Player pPlayer, Level pLevel, BlockPos pPos) {
-        if (pLevel.isClientSide) return;
+        if (pLevel.isClientSide()) return;
 
         BlockState state = pLevel.getBlockState(pPos);
         Block block = state.getBlock();
@@ -408,7 +368,7 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
     }
 
     private InteractionResult pickUpPlate(PlateBlockBlockEntity pPlateEntity, Player pPlayer, Level pLevel, BlockPos pPos) {
-        ItemStack selectedItemStack = pPlayer.getInventory().getSelected();
+        ItemStack selectedItemStack = pPlayer.getInventory().getSelectedItem();
 
         boolean isTray = selectedItemStack.is(ModTags.Items.TRAYS);
         boolean didAddToTray = false;
@@ -416,7 +376,7 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
         // with empty hand
         if (selectedItemStack.isEmpty()) {
             // place in hand
-            if (!pPlayer.getInventory().add(pPlayer.getInventory().selected, pPlateEntity.getItem()))
+            if (!pPlayer.getInventory().add(pPlayer.getInventory().getSelectedSlot(), pPlateEntity.getItem()))
                 return InteractionResult.FAIL;
 
         // with not empty hand, but specifically not tray
@@ -441,11 +401,11 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
 
         pPlayer.awardStat(Stats.BLOCK_MINED.get(this));
         for (Block plateType : DinnerwareBlocks.getKnownPlateBlocksIterable()) {
-            pPlayer.getCooldowns().addCooldown(plateType.asItem(), 5);
+            pPlayer.getCooldowns().addCooldown(new ItemStack(plateType), 5);
         }
         if (didAddToTray) {
             for (Item item : DinnerwareItems.getTrayItemsArray()) {
-                pPlayer.getCooldowns().addCooldown(item, 5);
+                pPlayer.getCooldowns().addCooldown(new ItemStack(item), 5);
             }
             TrayItem.checkAndAwardTheOneTrayAdvancement(selectedItemStack, pPlayer);
             TrayItem.playInsertSound(pPlayer, false);
@@ -455,7 +415,7 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
                     0.8F, 0.8F + pLevel.getRandom().nextFloat() * 0.4F);
         }
 
-        return InteractionResult.sidedSuccess(pLevel.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     private InteractionResult attemptEat(Level pLevel, BlockPos pPos, BlockHitResult pHit, PlateBlockBlockEntity pEntity, Player pPlayer) {
@@ -481,8 +441,7 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
         if (itemStack.isEmpty() || itemStack == ItemStack.EMPTY) return InteractionResult.PASS;
 
         FoodProperties foodProperties = PlatformHooks.getFoodProperties(itemStack, pPlayer);
-
-        boolean isFood = foodProperties != null;
+        boolean isFood = foodProperties != null && PlatformHooks.isConsumable(itemStack);
         boolean isFoodAndCanAlwaysBeEaten = foodProperties != null && foodProperties.canAlwaysEat();
 
         if (isFoodAndCanAlwaysBeEaten || (pPlayer.canEat(DinnerwareConfig.allowOvereating()) && isFood)
@@ -496,13 +455,11 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
                 return InteractionResult.PASS;
             }
 
-            ItemStack useContainer = foodProperties.usingConvertsTo()
-                .filter(stack ->
-                    stack.is(ModTags.Items.FOOD_CONTAINERS) ||
-                    stack.is(ModTags.Items.DRINK_CONTAINERS)
-                )
-                .map(ItemStack::copy)
-                .orElse(ItemStack.EMPTY);
+            ItemStack useContainer = PlatformHooks.getUseRemainder(itemStack);
+            if (!useContainer.is(ModTags.Items.FOOD_CONTAINERS) &&
+                !useContainer.is(ModTags.Items.DRINK_CONTAINERS)) {
+                useContainer = ItemStack.EMPTY;
+            }
 
             if (!useContainer.isEmpty()) {
                 Containers.dropItemStack(
@@ -522,7 +479,7 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
                 );
             }
 
-            if (!pLevel.isClientSide && pPlayer instanceof ServerPlayer serverPlayer) {
+            if (!pLevel.isClientSide() && pPlayer instanceof ServerPlayer serverPlayer) {
                 PlatformHooks.broadcastEatingParticles(serverPlayer, itemStack.copy());
             }
 

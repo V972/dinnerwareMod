@@ -2,6 +2,7 @@ package net.v972.dinnerware.forge.network;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -31,7 +32,7 @@ public final class ForgeNetwork {
     }
 
     public static void requestTrayAdvancementCheck(TrayAdvancementCheckSource source, ItemStack traySnapshot) {
-        PacketDistributor.sendToServer(
+        ClientPacketDistributor.sendToServer(
             new ServerboundCheckTrayAdvancementPacket(source, traySnapshot)
         );
     }

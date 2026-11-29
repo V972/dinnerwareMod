@@ -16,10 +16,10 @@ public class ForgeModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PlateBlockBlockEntity>> PLATE_BLOCK_BE =
         BLOCK_ENTITIES.register(DinnerwareRegistryNames.BlockEntities.PLATE_BLOCK,
-            () -> BlockEntityType.Builder.<PlateBlockBlockEntity>of(
+            () -> new BlockEntityType<PlateBlockBlockEntity>(
                 ForgePlateBlockBlockEntity::new,
                 ForgeModBlocks.getKnownPlateBlocksArray()
-            ).build(null)
+            )
         );
 
     public static void register(IEventBus eventBus) {

@@ -1,55 +1,41 @@
 package net.v972.dinnerware.datagen;
 
+import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
-import net.neoforged.neoforge.client.model.generators.BlockModelProvider;
-import net.neoforged.neoforge.client.model.generators.ModelFile;
-import net.neoforged.neoforge.client.model.generators.ModelProvider;
 import net.v972.dinnerware.DinnerwareConstants;
-import net.v972.dinnerware.block.custom.PlateBlock;
-import net.v972.dinnerware.util.DinnerwareHelper;
 import org.jetbrains.annotations.NotNull;
 
 public final class DinnerwareDatagenHelper {
-    private DinnerwareDatagenHelper() {
+    private DinnerwareDatagenHelper() {}
+
+    public static Identifier getPlateParent(Block material) {
+        return DinnerwareConstants.id(material instanceof RotatedPillarBlock && material != Blocks.QUARTZ_BLOCK
+            ? "block/plate_block_column"
+            : "block/plate_block"
+        );
     }
 
-    public static ModelFile getPlateModelWithMaterial(PlateBlock plateBlock, BlockModelProvider models) {
-        ResourceLocation finalTexture = getTextureForModel(plateBlock.MATERIAL);
-
-        ResourceLocation parentModelLoc =
-            DinnerwareConstants.id(
-                plateBlock.MATERIAL instanceof RotatedPillarBlock &&
-                !plateBlock.MATERIAL.getDescriptionId().equals(Blocks.QUARTZ_BLOCK.getDescriptionId())
-                    ? "plate_block_column"
-                    : "plate_block"
-            );
-
-        return models
-            .getBuilder(DinnerwareHelper.getBlockId(plateBlock))
-            .parent(models.getExistingFile(parentModelLoc))
-            .texture("0", finalTexture)
-            .texture("particle", finalTexture);
+    public static JsonObject texturedModel(Identifier parent, Identifier texture) {
+        JsonObject json = new JsonObject();
+        json.addProperty("parent", parent.toString());
+        JsonObject textures = new JsonObject();
+        textures.addProperty("0", texture.toString());
+        textures.addProperty("particle", texture.toString());
+        json.add("textures", textures);
+        return json;
     }
 
-    public static @NotNull ResourceLocation getTextureForModel(Block pMaterial) {
-        ResourceLocation materialBlockName = BuiltInRegistries.BLOCK.getKey(pMaterial);
-
-        boolean isColumn =
-            pMaterial.getDescriptionId().equals(Blocks.QUARTZ_BLOCK.getDescriptionId()) ||
-            pMaterial instanceof RotatedPillarBlock;
-
-        ResourceLocation materialTexture = ResourceLocation
-            .fromNamespaceAndPath(
-                materialBlockName.getNamespace(),
-                ModelProvider.BLOCK_FOLDER + "/" + materialBlockName.getPath());
-        ResourceLocation materialTextureTop = materialTexture.withSuffix("_top");
-
-        return isColumn
-            ? materialTextureTop
-            : materialTexture;
+    public static @NotNull Identifier getTextureForModel(Block material) {
+        Identifier id = BuiltInRegistries.BLOCK.getKey(material);
+        if (id.equals(BuiltInRegistries.BLOCK.getDefaultKey())) {
+            throw new IllegalStateException("Unregistered plate/tray material: " + material);
+        }
+        boolean top = material == Blocks.QUARTZ_BLOCK || material instanceof RotatedPillarBlock;
+        return Identifier.fromNamespaceAndPath(id.getNamespace(),
+                "block/" + id.getPath() + (top ? "_top" : ""));
     }
 }

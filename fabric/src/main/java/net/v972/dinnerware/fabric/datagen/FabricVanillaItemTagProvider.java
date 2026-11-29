@@ -6,6 +6,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.tags.ItemTags;
 import net.v972.dinnerware.fabric.registry.FabricModItems;
 import net.v972.dinnerware.registry.PlateDefinition;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -20,13 +21,13 @@ public final class FabricVanillaItemTagProvider
     }
 
     @Override
-    public String getName() {
+    public @NotNull String getName() {
         return "Fabric Vanilla Item Tags: dinnerware";
     }
 
     @Override
-    protected void addTags(HolderLookup.Provider provider) {
-        getOrCreateTagBuilder(ItemTags.PIGLIN_LOVED)
+    protected void addTags(@NotNull HolderLookup.Provider provider) {
+        valueLookupBuilder(ItemTags.PIGLIN_LOVED)
             .setReplace(false)
             .add(
                 FabricModItems.plateItem(PlateDefinition.GOLD),
