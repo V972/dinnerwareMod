@@ -80,7 +80,7 @@ public final class DinnerwarePlateContentsSpecialRenderer implements
 
     @Override
     public void getExtents(Consumer<Vector3fc> consumer) {
-        consumer.accept(new org.joml.Vector3f(-0.5f, -0.5f, -0.5f));
+        consumer.accept(new org.joml.Vector3f(-0.5f, 0.0f, -0.5f));
         consumer.accept(new org.joml.Vector3f(0.5f, 0.5f, 0.5f));
     }
 

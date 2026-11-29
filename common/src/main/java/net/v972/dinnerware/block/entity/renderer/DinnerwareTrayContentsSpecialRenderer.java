@@ -98,9 +98,8 @@ public final class DinnerwareTrayContentsSpecialRenderer implements
 
     @Override
     public void getExtents(Consumer<Vector3fc> output) {
-        // Provisional bounds; verify with tall plate towers.
-        output.accept(new Vector3f(-1.0f, -1.0f, -1.0f));
-        output.accept(new Vector3f(1.0f, 4.0f, 1.0f));
+        output.accept(new Vector3f(-0.5f, 0.0f, -0.5f));
+        output.accept(new Vector3f(0.5f, 4.0f, 0.5f));
     }
 
     public static final class Unbaked implements SpecialModelRenderer.Unbaked {
