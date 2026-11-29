@@ -31,7 +31,7 @@ Detailed description can be found on [GitHub Wiki](https://github.com/V972/dinne
 |----------|:------:|:------:|:------:|:------:|:-------:|
 | Forge    |   ✅   |   ✅   |   ✅   |        |         |
 | NeoForge |        |        |        |   ✅   |   ✅    |
-| Fabric   |   ✅   |   ✅   |   ✅   |   ✅   |         |
+| Fabric   |   ✅   |   ✅   |   ✅   |   ✅   |   ✅    |
 
 ## Potential Plans and Known Issues
 
