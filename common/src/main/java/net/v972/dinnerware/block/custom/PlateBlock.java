@@ -194,17 +194,13 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
     public void attack(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Player pPlayer) {
         BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
 
-        if (!(blockEntity instanceof PlateBlockBlockEntity plateEntity)) {
+        if (!(blockEntity instanceof PlateBlockBlockEntity plateEntity) ||
+            plateEntity.isEmpty() || this.MATERIAL == Blocks.BEDROCK) {
             super.attack(pState, pLevel, pPos, pPlayer);
             return;
         }
 
-        if (plateEntity.isEmpty() || this.MATERIAL == Blocks.BEDROCK) {
-            super.attack(pState, pLevel, pPos, pPlayer);
-            return;
-        }
-
-        if (pPlayer.isShiftKeyDown()) {
+        if (DinnerwareConfig.allowPickupPlates() && pPlayer.isCrouching()) {
             pickUpPlate(plateEntity, pPlayer, pLevel, pPos);
             return;
         }
@@ -233,6 +229,7 @@ public class PlateBlock extends BaseEntityBlock implements SimpleWaterloggedBloc
     @Override
     public void entityInside(@NotNull BlockState pState, Level pLevel, @NotNull BlockPos pPos, @NotNull Entity pEntity) {
         if (pLevel.isClientSide || !DinnerwareConfig.fragilePlates()) return;
+        if (MATERIAL == Blocks.BEDROCK) return;
         if (pEntity.getType().is(ModTags.Entities.FRAGILE_PLATE_IGNORED)) return;
 
         AABB plateBox = pState.getShape(pLevel, pPos).bounds().move(pPos);
